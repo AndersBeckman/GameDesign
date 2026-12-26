@@ -260,7 +260,12 @@ function help() {
     <h3>Dew</h3><p>A spark that passes a dewdrop gains 2 energy on the way.</p>
     <h3>Powers</h3><p>Water gives one bud 3 more turns. Sun makes every root cost 1 energy for a turn. Seeds sends roots all the way to a bud you tap. You gain one of each when the season turns, up to 3.</p>
     <h3>Seasons</h3><p>As flowers open the season turns. The garden grows after the first one. You pick a boon and gain powers, but more buds and stones appear.</p>
-    <h3>The Archipelago</h3><p>Once you have mastered the garden you can prestige. Your nectar and greenhouse start over. In return you gain a lasting perk and passage to a new island with its own rule. Win there to prestige again.</p></div>`, { foot: [['Got it', closeSheet, true]] });
+    <h3>The Archipelago</h3><p>Once you have mastered the garden you can prestige. Your nectar and greenhouse start over. In return you gain a lasting perk and passage to a new island with its own rule. Win there to prestige again.</p></div>
+    ${S ? '' : `<h3 class="part">Move your progress</h3><p class="soft">Copy this code, then paste it into the game on another device or address. Unfinished gardens stay behind.</p><div class="move"><button data-copy>Copy my code</button><textarea id="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Progress code" placeholder="Paste a code here"></textarea><button data-load>Load pasted code</button><p id="moved" role="status"></p></div>`}`, { foot: [['Got it', closeSheet, true]], onBody: async e => {
+      const b = e.target.closest('button'), t = $('code'); if (!b || !t) return; const say = m => { $('moved').textContent = m; };
+      if ('copy' in b.dataset) { t.value = store.exportCode(); t.select(); try { await navigator.clipboard.writeText(t.value); say('Copied.'); } catch { say('Your code is in the box. Select all of it and copy.'); } }
+      else if (store.importCode(t.value)) { t.value = ''; checkMilestones(); home(); play.season(); say('Done. Your progress is here now.'); } else say('That isn’t a complete progress code.');
+    } });
 }
 const moreTrials = () => (me().stats.firstSet || 0) >= FIRST_SET;
 function trials() {

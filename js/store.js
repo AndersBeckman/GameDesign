@@ -1,5 +1,5 @@
 // Saves. Local storage always; the artifact's private per-player database too when it is available.
-import { UPGRADES, FLOWERS } from './data.js';
+import { UPGRADES, FLOWERS, ISLES } from './data.js';
 import { migrate } from './engine.js';
 const PK = 'sg3-profile', RK = 'sg3-runs';
 const blank = () => ({ v: 1, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false, p: 0, era: 0, isles: {} });
@@ -29,6 +29,17 @@ export function merge(a, b) {
   const d = a.era - b.era || a.p - b.p, w = d < 0 ? b : a, isles = { ...w.isles };
   if (a.era === b.era) for (const s of [a, b]) for (const k in s.isles) isles[k] = Math.min(isles[k] ?? 999, s.isles[k]);
   return { ...a, era: w.era, p: w.p, isles, earned: d ? w.earned : Math.max(a.earned, b.earned), up: d ? w.up : most(a.up, b.up), stats: most(a.stats, b.stats), seen: most(a.seen, b.seen), done: [...new Set([...a.done, ...b.done])].filter(id => a.era === b.era || !isleGoal(id) || w.done.includes(id)), taught: a.taught || b.taught, best: { endless: Math.max(a.best.endless, b.best.endless), daily: most(a.best.daily, b.best.daily), trials: t } };
+}
+// Moving progress to another device or address: a code to copy there and paste.
+export const exportCode = () => 'SG1.' + btoa(JSON.stringify(me));
+/** Adds a pasted save to this one. Everything is forced to plain numbers and known names. Returns false if it isn't a save. */
+export function importCode(code) {
+  let d; try { const t = String(code).replace(/\s/g, ''); if (!t.startsWith('SG1.')) return false; d = JSON.parse(atob(t.slice(4))); } catch { return false; }
+  if (!d || d.v !== 1) return false;
+  const num = (x, max = 1e7) => Math.min(max, Math.max(0, Math.floor(Number(x)) || 0)), map = (o, ok = () => true, max) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => /^\w{1,20}$/.test(k) && ok(k)).map(([k, v]) => [k, num(v, max?.(k))]));
+  const clean = { ...blank(), earned: num(d.earned), up: map(d.up, k => Object.hasOwn(UPGRADES, k), k => UPGRADES[k].cost.length), stats: map(d.stats), seen: map(d.seen, k => Object.hasOwn(FLOWERS, k)), done: (Array.isArray(d.done) ? d.done : []).filter(x => /^\w{1,20}$/.test(x)),
+    best: { endless: num(d.best?.endless), daily: map(d.best?.daily, k => /^\d+$/.test(k)), trials: map(d.best?.trials, k => /^\d+$/.test(k)) }, taught: !!d.taught, p: num(d.p, ISLES.length), era: num(d.era), isles: map(d.isles, k => /^[1-7]$/.test(k)) };
+  me = merge(me, clean); save(); return true;
 }
 let doc = null, timer = 0, busy = false, again = false;
 async function push() { if (!doc) return; if (busy) { again = true; return; } busy = true; try { await doc.set(JSON.parse(JSON.stringify(me))); } catch { /* stays saved on this device */ } busy = false; if (again) { again = false; push(); } }

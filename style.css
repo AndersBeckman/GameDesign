@@ -139,3 +139,4 @@ h2{font:400 40px/1 Sketch,Georgia,serif;margin-bottom:6px}
 .need{display:flex;gap:9px;align-items:center;padding-top:7px;font-size:15px}.need span:first-of-type{flex:1}.need span:last-child{font-weight:800;white-space:nowrap}.need.met svg{color:#55774c}
 #tags .pair{box-shadow:0 0 0 3px #fffaf0,0 0 0 5.5px #8a5fb0}
 #tags small{position:absolute;left:calc(100% + 2px);top:2px;font-size:14px;line-height:22px;padding:0 5px;border-radius:9px;background:#fbe3b0;color:var(--ink)}
+.move{display:grid;gap:9px}.move textarea{width:100%;border:1.5px solid var(--line);border-radius:16px;background:#fffaf099;color:var(--ink);padding:10px 12px;font:16px/1.3 ui-monospace,monospace;resize:none}.move button{min-height:48px;border:1.5px solid var(--ink);border-radius:20px 24px 18px 22px;background:#fffaf099}

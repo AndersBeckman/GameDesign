@@ -21,3 +21,7 @@ When you change files, raise `CACHE` in `sw.js`.
 - The bar for the first prestige is `PRESTIGE_BAR` in `js/data.js`. Each later prestige needs the newest island won.
 - A prestige resets nectar and greenhouse upgrades, and grants the next entry in `PERKS` and `ISLES`.
 - `node tools/isles.mjs` reports how often a careful and a careless bot win each island.
+
+## Hosting on GitHub Pages
+
+The site is the repository root, with no build step (Settings, Pages, Deploy from a branch, `/ (root)`). Bump `CACHE` in `sw.js` when files change. Progress moves between addresses with the code under Rules.
