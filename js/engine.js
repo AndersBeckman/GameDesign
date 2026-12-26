@@ -1,20 +1,30 @@
 // Pure game rules: no drawing, no storage, no clock. The whole run is the plain JSON object `S`.
 import { FLOWERS, BOONS, TRIALS } from './data.js';
 
-// The grid is 7x9. A garden starts on the inner 5x7 and opens the outer ring when S.big is set.
+// The grid is 7x9. A garden starts on the inner 5x7; S.big opens a row at each end (5x9), so it grows without getting wider.
 export const W = 7, H = 9, N = W * H, HEART = 38;
 export const col = n => n % W, row = n => Math.floor(n / W);
 export const dist = (a, b) => Math.max(Math.abs(col(a) - col(b)), Math.abs(row(a) - row(b)));
 export const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
-export const DAILY_TURNS = 20;
+export const DAILY_TURNS = 20, KEEP = 10, STREAK = 4, MAX_CHARGE = 3; // KEEP: how many opened flowers stay on the board
 const ALL = [...Array(N).keys()];
-const inner = n => col(n) > 0 && col(n) < W - 1 && row(n) > 0 && row(n) < H - 1;
-export const inPlay = (S, n) => S.big || inner(n);
+export const inPlay = (S, n) => col(n) > 0 && col(n) < W - 1 && (S.big || (row(n) > 0 && row(n) < H - 1));
 /** Index on the old 5x7 grid -> index on this one. */
 export const from5 = n => (Math.floor(n / 5) + 1) * W + n % 5 + 1;
 /** Bring a run saved by the first version onto the new grid. */
 export function migrate(S) {
-  if (!S || S.v !== 1) return S;
+  if (S?.v === 1) S = fromV1(S);
+  if (S?.v === 2) S = fromV2(S);
+  return S;
+}
+/** Version 2 gardens were 7 wide: whatever stood on the outer columns is cleared away, at no cost to the player. */
+function fromV2(S) {
+  const ok = n => col(n) > 0 && col(n) < W - 1, on = a => a.filter(o => ok(o.n)), links = Object.fromEntries(Object.entries(S.links).filter(([k]) => k.split('-').every(n => ok(+n))));
+  const T = { ...S, v: 3, streak: 0, nectar: 0, hearts: S.hearts.filter(ok), stones: S.stones.filter(ok).slice(0, 4), dew: S.dew.filter(ok), buds: on(S.buds), grown: on(S.grown).slice(-KEEP), links, added: S.added.filter(k => links[k]), path: [HEART] };
+  if (!T.buds.length && !T.over) spawn(T);
+  return T;
+}
+function fromV1(S) {
   const k5 = k => key(...k.split('-').map(n => from5(+n))), on = a => a.map(o => ({ ...o, n: from5(o.n) }));
   return { ...S, v: 2, big: false, sunny: false, hearts: S.hearts.map(from5), stones: S.stones.map(from5), dew: S.dew.map(from5), path: S.path.map(from5), added: S.added.map(k5),
     buds: on(S.buds), grown: on(S.grown), links: Object.fromEntries(Object.entries(S.links).map(([k, l]) => [k5(k), l])) };
@@ -32,7 +42,7 @@ export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'
   const up = mode === 'endless' || mode === 'zen' ? upgrades : {}, u = id => up[id] || 0;
   const tools = mode === 'trials' ? 0 : 1 + u('tools');
   const S = {
-    v: 2, big: mode === 'daily', sunny: false, mode, trial, rng: seed | 0, flowers, choices: 3 + u('choice'),
+    v: 3, streak: 0, nectar: 0, big: mode === 'daily', sunny: false, mode, trial, rng: seed | 0, flowers, choices: 3 + u('choice'),
     hearts: [HEART], links: {}, buds: [], stones: [], dew: [], grown: [],
     bloom: 0, score: 0, wilt: 0, lives: 3 + u('petals'), turn: 1, season: 0, stage: 0,
     baseEnergy: 8 + u('spark'), bonusEnergy: 0, nextEnergy: 0, bonusRoots: 0, nextRoots: 0,
@@ -54,14 +64,15 @@ export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'
 function makeBud(S, n, type) {
   const d = Math.min(...S.hearts.map(h => dist(h, n))), far = d >= 5 ? 2 : d >= 3 ? 1 : 0;
   // From the second year on, buds grow less patient.
-  const t = Math.max(2, 3 + far + FLOWERS[type].turns + boon(S, 'patience') - (S.mode === 'endless' && S.stage >= 5 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 8 ? 1 : 0));
+  const t = Math.max(S.mode === 'endless' && S.stage >= 9 ? 1 : 2, 3 + far + FLOWERS[type].turns + boon(S, 'patience') - (S.mode === 'endless' && S.stage >= 3 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 6 ? 1 : 0));
   return { id: S.nid++, n, type, t, need: type === 'rose' ? 2 : 1 };
 }
 
 export const rootLimit = S => 2 + boon(S, 'thumb') + S.bonusRoots;
 export const energyMax = S => S.baseEnergy + boon(S, 'bright') + S.bonusEnergy;
+export const BLOOM_ENERGY = 1; // each flower a spark opens gives it a little energy to go on
 export const dewValue = S => boon(S, 'dew') ? 3 : 2;
-export const idleLimit = S => 2 + boon(S, 'deep');
+export const idleLimit = S => Math.max(1, 2 + boon(S, 'deep') - (S.mode === 'endless' && S.stage >= 8 ? 1 : 0)); // the third year is harsh
 export const linkCost = (l, S) => S.sunny ? 1 : 4 - l.l;
 export const seasonGoal = stage => [5, 12, 21, 32, 45, 60][stage] ?? 60 + (stage - 5) * 18;
 const newLevel = S => boon(S, 'fertile') ? 2 : 1;
@@ -99,13 +110,15 @@ export function ungrow(S, k = S.added[S.added.length - 1]) {
   return true;
 }
 
-/** Energy left after walking a route, or -1 if it runs out on the way (dew refills on arrival). */
+/** Energy a spark picks up on reaching n. */
+export const pickup = (S, n) => (S.dew.includes(n) ? dewValue(S) : 0) + (S.buds.some(b => b.n === n && b.need < 2) ? BLOOM_ENERGY : 0);
+/** Energy left after walking a route, or -1 if it runs out on the way (dew and flowers refill on arrival). */
 export function energyLeft(S, path) {
   let e = energyMax(S);
   for (let i = 1; i < path.length; i++) {
     const l = S.links[key(path[i - 1], path[i])];
     if (!l || (e -= linkCost(l, S)) < 0) return -1;
-    if (S.dew.includes(path[i])) e += dewValue(S);
+    e += pickup(S, path[i]);
   }
   return e;
 }
@@ -121,19 +134,19 @@ export function neighbors(S, n) {
 
 /** Best route that extends `from` to `target`: the one that arrives with the most energy (dew aside). */
 export function routeTo(S, from, target) {
-  // Best-first search. A place is only revisited when a different set of dewdrops was drunk on the way.
+  // Best-first search. A place is only revisited when different dew and flowers were passed on the way.
   const open = [{ p: [...from], e: energyLeft(S, from) }], seen = new Set();
   if (open[0].e < 0) return null;
   while (open.length) {
     let i = 0; for (let j = 1; j < open.length; j++) if (open[j].e > open[i].e) i = j;
     const { p, e } = open.splice(i, 1)[0], last = p[p.length - 1];
     if (last === target) return p;
-    const id = last + ':' + S.dew.filter(d => p.includes(d));
+    const id = last + ':' + p.filter(d => pickup(S, d));
     if (seen.has(id)) continue;
     seen.add(id);
     for (const n of neighbors(S, last)) {
       const left = e - linkCost(S.links[key(last, n)], S);
-      if (left >= 0 && !p.includes(n)) open.push({ p: [...p, n], e: left + (S.dew.includes(n) ? dewValue(S) : 0) });
+      if (left >= 0 && !p.includes(n)) open.push({ p: [...p, n], e: left + pickup(S, n) });
     }
   }
   return null;
@@ -188,7 +201,7 @@ function free(S) {
 function budTarget(S) {
   if (S.mode === 'zen') return 2;
   if (S.mode === 'daily') return S.turn < 3 ? 1 : S.turn < 10 ? 2 : 3;
-  return S.turn < 3 ? 1 : S.stage < 1 ? 2 : S.stage < 2 ? 3 : S.stage < 4 ? 4 : S.stage < 6 ? 5 : Math.min(8, S.stage);
+  return S.turn < 3 ? 1 : S.stage < 1 ? 2 : S.stage < 2 ? 3 : S.stage < 4 ? 4 : S.stage < 6 ? 5 : S.stage < 9 ? 6 : 7;
 }
 function spawn(S) {
   const max = S.bloom < 3 ? 2 : S.bloom < 8 ? 3 : S.bloom < 21 ? 4 : 5, made = [];
@@ -237,7 +250,7 @@ export function takeBoon(S, id) {
 /** Fire the traced route and end the turn. Returns the events to animate, in order. */
 export function endTurn(S) {
   if (S.over || S.offer) return null;
-  const path = [...S.path], ev = { path, blooms: [], hits: [], dew: [], wilts: [], spawned: [], thinned: [], moth: null, season: null, stone: null, encore: false, grew: false };
+  const path = [...S.path], ev = { path, blooms: [], hits: [], dew: [], wilts: [], spawned: [], thinned: [], moth: null, season: null, stone: null, encore: false, grew: false, gift: null };
   const used = path.slice(1).map((n, i) => key(path[i], n));
   for (const k in S.links) {
     const e = S.links[k];
@@ -251,7 +264,7 @@ export function endTurn(S) {
     S.buds = S.buds.filter(x => x !== b);
     const mult = ev.blooms.length + 1, pts = FLOWERS[b.type].pts * mult;
     S.bloom++; S.score += pts;
-    S.grown.push({ n: b.n, type: b.type });
+    S.grown.push({ n: b.n, type: b.type }); if (S.grown.length > KEEP) S.grown.shift();
     ev.blooms.push({ n: b.n, id: b.id, type: b.type, pts, mult });
     if (b.type === 'poppy') S.nextEnergy += 3;
     if (b.type === 'dandelion') S.nextRoots += 2;
@@ -263,6 +276,9 @@ export function endTurn(S) {
     const b = S.buds.find(b => b.n === n);
     if (b && --b.need < 1) open(b); else if (b) { b.t++; ev.hits.push({ n, id: b.id }); }
   }
+  // A flower every turn builds a streak, and every fourth one earns a charge of the scarcest power.
+  S.streak = ev.blooms.length ? S.streak + 1 : 0;
+  if (S.streak && S.streak % STREAK === 0 && S.mode !== 'trials') { const p = Object.keys(S.powers).sort((a, b) => S.powers[a] - S.powers[b])[0]; if (S.powers[p] < MAX_CHARGE) { S.powers[p]++; ev.gift = p; } }
   S.combo = Math.max(S.combo, ev.blooms.length);
   ev.encore = !!boon(S, 'encore') && ev.blooms.length > 1;
   if (boon(S, 'moth') && S.turn % 5 === 0 && S.buds.length) {
@@ -288,14 +304,14 @@ export function endTurn(S) {
   }
   if (S.bloom >= seasonGoal(S.stage)) {
     S.stage++; S.season = S.stage % 4; ev.season = S.season;
-    for (const p in S.powers) S.powers[p] = Math.min(5, S.powers[p] + 1);
+    for (const p in S.powers) S.powers[p] = Math.min(Math.max(MAX_CHARGE, S.powers[p]), S.powers[p] + 1);
     if (!S.big) S.big = ev.grew = true;
-    if (S.mode !== 'zen' && S.stones.length < 8) ev.stone = addStone(S);
+    if (S.mode !== 'zen' && S.stones.length < 4) ev.stone = addStone(S);
     S.offer = makeOffer(S);
     if (!S.offer.length) S.offer = null;
   }
   ev.spawned = spawn(S);
-  if (S.dew.length < (S.big ? 3 : 2) && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
+  if (S.dew.length < 2 && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
     const spots = free(S);
     if (spots.length) { const n = pick(S, spots); S.dew.push(n); S.grown = S.grown.filter(g => g.n !== n); }
   }

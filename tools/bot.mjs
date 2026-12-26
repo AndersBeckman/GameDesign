@@ -34,7 +34,7 @@ export function bestSpark(S) {
       if (p.includes(n) || --budget < 0) continue;
       const l = S.links[E.key(last, n)], left = e - E.linkCost(l, S); if (left < 0) continue;
       const b = S.buds.find(b => b.n === n), d = S.dew.includes(n);
-      p.push(n); walk(p, left + (d ? E.dewValue(S) : 0), s + (worth[E.key(last, n)] || 0) + (d ? 3 : 0) + (b ? 100 * (k + 1) + (b.t < 2 ? 80 : 0) : 0), k + (b ? 1 : 0)); p.pop();
+      p.push(n); walk(p, left + E.pickup(S, n), s + (worth[E.key(last, n)] || 0) + (d ? 3 : 0) + (b ? 100 * (k + 1) + (b.t < 2 ? 80 : 0) : 0), k + (b ? 1 : 0)); p.pop();
     }
   };
   for (const h of S.hearts) walk([h], E.energyMax(S), 0, 0);

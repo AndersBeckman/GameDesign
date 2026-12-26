@@ -1,6 +1,6 @@
 # Synapse Garden
 
-A turn-based 3D puzzle game for phones. Grow glowing roots across a lake island, then send sparks along them to open flowers before they wilt.
+A turn-based 3D puzzle game for phones. Grow inky roots across a lake island, drawn in pencil and watercolor, then send sparks along them to open flowers before they wilt.
 
 It is a plain web app with no build step: `npm start`, then open http://localhost:8080. Serve the folder over https (GitHub Pages works) and "Add to Home Screen" installs it full screen, with offline play.
 

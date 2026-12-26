@@ -56,16 +56,31 @@ test('powers: water, sunbeam, seed packet', () => {
   assert.ok(E.usePower(S, 'water', b.n)); assert.equal(b.t, 6);
   assert.ok(E.usePower(S, 'seeds', b.n)); assert.equal(Object.keys(S.links).length, 4); assert.equal(E.rootLimit(S) - S.added.length, 2);
   assert.equal(E.usePower(S, 'seeds', b.n), false, 'no charge wasted on a joined bud'); assert.equal(S.powers.seeds, 1);
-  assert.equal(E.energyLeft(S, E.routeTo(S, [E.HEART], b.n)), 0); assert.ok(E.usePower(S, 'sun')); assert.equal(E.usePower(S, 'sun'), false);
-  assert.equal(E.energyLeft(S, E.routeTo(S, [E.HEART], b.n)), 4); E.endTurn(S); assert.equal(S.sunny, false);
+  assert.equal(E.energyLeft(S, E.routeTo(S, [E.HEART], b.n)), E.BLOOM_ENERGY); assert.ok(E.usePower(S, 'sun')); assert.equal(E.usePower(S, 'sun'), false);
+  assert.equal(E.energyLeft(S, E.routeTo(S, [E.HEART], b.n)), 4 + E.BLOOM_ENERGY); E.endTurn(S); assert.equal(S.sunny, false);
 });
 test('the garden grows with the first season, and nothing uses the ring before that', () => {
-  const S = E.newRun('endless', { seed: 4 }), ring = n => [0, 6].includes(E.col(n)) || [0, 8].includes(E.row(n));
-  assert.match(E.growProblem(S, 8, 0), /asleep/);
+  const S = E.newRun('endless', { seed: 4 }), ring = n => [0, 8].includes(E.row(n));
+  assert.match(E.growProblem(S, 10, 3), /asleep/);
   while (!S.big && !S.over) { assert.ok(!S.buds.some(b => ring(b.n))); const ev = playTurn(S, () => .5); if (S.big) assert.ok(ev.grew); }
-  assert.ok(S.big && S.stage === 1); assert.equal(E.growProblem(S, 8, 0), '');
+  assert.ok(S.big && S.stage === 1); assert.equal(E.growProblem(S, 10, 3), ''); assert.match(E.growProblem(S, 8, 7), /asleep/);
 });
 test('runs saved by the first version still load', () => {
   const old = { v: 1, mode: 'endless', hearts: [22], stones: [0], dew: [34], path: [22, 17], added: ['17-22'], buds: [{ id: 1, n: 12, type: 'daisy', t: 3, need: 1 }], grown: [], links: { '17-22': { l: 1, idle: 0 } } }, S = E.migrate(old);
   assert.deepEqual([S.hearts[0], S.stones[0], S.dew[0], S.buds[0].n, S.added[0]], [38, 8, 54, 24, '31-38']); assert.ok(S.links['31-38']); assert.equal(E.migrate(S), S);
+});
+
+test('an opened flower refunds energy, so sparks can chain; a half-open rose does not', () => {
+  const S = run(); for (const k of [K(17, 22), K(12, 17), K(7, 12)]) S.links[k] = { l: 1, idle: 0 };
+  assert.match(E.trace(S, o(7)), /energy/); bud(S, o(17), 'rose'); assert.match(E.trace(S, o(7)), /energy/);
+  S.buds = []; bud(S, o(17), 'daisy'); assert.equal(E.trace(S, o(7)), ''); assert.equal(E.energyLeft(S, S.path), E.BLOOM_ENERGY - 1);
+});
+test('four blooming turns in a row earn a charge of the scarcest power', () => {
+  const S = run(); S.powers = { water: 2, sun: 0, seeds: 1 }; S.links[K(17, 22)] = { l: 3, idle: 0 };
+  for (let i = 1; i <= E.STREAK; i++) { S.buds = []; bud(S, o(17), 'daisy'); S.offer = null; S.stage = 9; E.trace(S, o(17)); const ev = E.endTurn(S); assert.equal(ev.gift, i === E.STREAK ? 'sun' : null); }
+  assert.equal(S.powers.sun, 1); S.buds = []; E.endTurn(S); assert.equal(S.streak, 0);
+});
+test('wide version 2 gardens load on the narrower board without losing hearts or lives', () => {
+  const V = { ...E.newRun('endless', { seed: 2 }), v: 2, big: true, wilt: 1, bloom: 9, hearts: [38, 13], buds: [{ id: 5, n: 7, type: 'daisy', t: 2, need: 1 }], links: { '31-38': { l: 2, idle: 0 }, '7-15': { l: 1, idle: 0 } }, added: [], path: [38, 31] }, S = E.migrate(V);
+  assert.deepEqual([S.hearts, S.wilt, Object.keys(S.links)], [[38], 1, ['31-38']]); assert.ok(S.buds.length && S.buds.every(b => E.inPlay(S, b.n)));
 });

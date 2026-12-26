@@ -1,21 +1,22 @@
 // Procedural flowers: every petal, stem and leaf is one small mesh with painted vertex colours.
 import * as THREE from '../vendor/three.module.min.js';
 
-// Soft storybook shading: normal lighting plus a little self-glow and a cool rim, so petals read at night.
-export function paint({ glow = .3, rim = .35, rimColor = 0xbfd0ff, side = THREE.DoubleSide, color = 0xffffff, ...rest } = {}) {
+// Watercolour paint: colour thins toward paper white in soft pools and gathers darker toward the edges.
+// `wash` is how much of the colour is left: 1 for flowers, little for the pencil-drawn scenery.
+export function paint({ wash = 1, lift = 0, side = THREE.DoubleSide, color = 0xffffff, ...rest } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side, color, ...rest });
-  const rc = new THREE.Color(rimColor);
   m.onBeforeCompile = s => {
-    s.uniforms.uRim = { value: rc };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(3)}
-          + uRim * diffuseColor.rgb * ${rim.toFixed(3)} * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5);`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float pool = .5 + .25 * sin(vAt.x * 13. + sin(vAt.z * 9.) * 2.) + .25 * sin(vAt.z * 11. + vAt.y * 7. + sin(vAt.x * 6.) * 2.);
+        diffuseColor.rgb = mix(vec3(.93, .86, .74), diffuseColor.rgb, ${wash.toFixed(3)} * (.8 + .2 * pool));`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${lift.toFixed(3)};`);
   };
-  m.customProgramCacheKey = () => `paint${glow}|${rim}`;
+  m.customProgramCacheKey = () => `wash${wash}|${lift}`;
   return m;
 }
-export const flowerMat = paint({ glow: .42, rim: .5 });
+export const flowerMat = paint({ wash: .95, lift: .3 });
 
 const C = h => new THREE.Color(h);
 export function tint(geo, fn) { // fn(x,y,z) -> THREE.Color
@@ -76,14 +77,14 @@ const seeds = (r, n, size, lo, hi) => { // sunflower-spiral dome of tiny beads
 
 // open/shut are petal angles above the horizon. ring = [count, petal, open, shut, spin, lift]
 const SPEC = {
-  daisy: { stem: .34, rings: [[13, { len: .36, wid: .062, fat: .75, tip: .55, curl: -.35, colors: ['#cbb8f5', '#fbf7ff', '#ffffff'] }, .12, 1.42, 0], [13, { len: .3, wid: .055, fat: .75, tip: .55, curl: -.2, colors: ['#bda6f0', '#f3ecff', '#ffffff'] }, .34, 1.45, .24]], center: () => seeds(.115, 34, .02, '#e8932a', '#ffe07a') },
+  daisy: { stem: .34, rings: [[13, { len: .36, wid: .062, fat: .75, tip: .55, curl: -.35, colors: ['#8f7fc4', '#d9cdf0', '#f6efff'] }, .12, 1.42, 0], [13, { len: .3, wid: .055, fat: .75, tip: .55, curl: -.2, colors: ['#8a78c2', '#cfc0ec', '#efe6fb'] }, .34, 1.45, .24]], center: () => seeds(.115, 34, .02, '#e8932a', '#ffe07a') },
   poppy: { stem: .4, rings: [[4, { len: .4, wid: .27, fat: .62, tip: .6, curl: .5, cup: .35, colors: ['#5a1430', '#ff5a2c', '#ff8a3c', '#ffc46b'] }, .42, 1.3, 0], [4, { len: .34, wid: .24, fat: .62, tip: .6, curl: .55, cup: .4, colors: ['#5a1430', '#ff6d34', '#ffa04e', '#ffd384'] }, .68, 1.38, .78]], center: () => seeds(.08, 22, .02, '#3b1430', '#ffd36e') },
   bluebell: { stem: .62, bells: true },
   dandelion: { stem: .46, puff: true },
   rose: { stem: .4, rings: [[5, { len: .36, wid: .2, fat: .66, tip: .55, curl: -.25, cup: .3, colors: ['#8e1244', '#ff4f7e', '#ff8fae'] }, .32, 1.2, 0], [5, { len: .32, wid: .185, fat: .66, tip: .55, curl: .1, cup: .5, colors: ['#8e1244', '#f7406f', '#ff7fa2'] }, .72, 1.3, .63], [4, { len: .29, wid: .16, fat: .66, tip: .55, curl: .25, cup: .7, colors: ['#7d0d3b', '#e83163', '#ff6c93'] }, 1.05, 1.42, .2], [3, { len: .26, wid: .12, fat: .66, tip: .55, curl: .5, cup: .9, colors: ['#6a0a32', '#d92556', '#ff5a85'] }, 1.28, 1.5, .8]], center: () => ball(.06, '#7d0d3b', '#d92556', 1.6) },
-  lotus: { stem: .12, pad: true, rings: [[9, { len: .46, wid: .115, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#fff3c9', '#ffc7e6', '#ff8ecb'] }, .12, 1.25, 0], [8, { len: .4, wid: .105, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#fff3c9', '#ffd6ee', '#ff9fd3'] }, .5, 1.35, .35], [6, { len: .32, wid: .09, fat: .72, tip: .8, curl: .4, cup: .6, colors: ['#fff7d8', '#ffe4f4', '#ffb5de'] }, .9, 1.45, .1]], center: () => seeds(.075, 18, .017, '#e8a93a', '#fff0a0') },
-  starlily: { stem: .5, rings: [[3, { len: .5, wid: .12, fat: .7, tip: .85, curl: -.95, cup: .3, colors: ['#fff6b8', '#5fe8d2', '#c8fff4', '#ffffff'] }, .52, 1.4, 0], [3, { len: .5, wid: .14, fat: .7, tip: .85, curl: -.85, cup: .3, colors: ['#fff6b8', '#4bd9c8', '#b5fff0', '#ffffff'] }, .4, 1.38, 1.05]], stamens: true, center: () => ball(.04, '#5fe8d2', '#fff6b8', 1.5) },
-  heart: { stem: .05, rings: [[8, { len: .5, wid: .13, fat: .7, tip: .8, curl: .7, cup: .4, colors: ['#6e3512', '#c97a24', '#f0b456'] }, .15, 1.2, 0], [7, { len: .4, wid: .12, fat: .7, tip: .8, curl: .7, cup: .5, colors: ['#7d4015', '#d68a2c', '#f5c26a'] }, .6, 1.3, .4]], center: () => ball(.15, '#c97a24', '#ffd88a') },
+  lotus: { stem: .12, pad: true, rings: [[9, { len: .46, wid: .115, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#f3e3b0', '#e9a3c4', '#cf5c95'] }, .12, 1.25, 0], [8, { len: .4, wid: .105, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#f3e3b0', '#efb4d0', '#d9709f'] }, .5, 1.35, .35], [6, { len: .32, wid: .09, fat: .72, tip: .8, curl: .4, cup: .6, colors: ['#f6ebc4', '#f3c6db', '#e089b0'] }, .9, 1.45, .1]], center: () => seeds(.075, 18, .017, '#e8a93a', '#fff0a0') },
+  starlily: { stem: .5, rings: [[3, { len: .5, wid: .12, fat: .7, tip: .85, curl: -.95, cup: .3, colors: ['#f0d878', '#2fa79b', '#7fd0c4', '#cdeee6'] }, .52, 1.4, 0], [3, { len: .5, wid: .14, fat: .7, tip: .85, curl: -.85, cup: .3, colors: ['#f0d878', '#27968c', '#6cc5ba', '#c0e8e0'] }, .4, 1.38, 1.05]], stamens: true, center: () => ball(.04, '#5fe8d2', '#fff6b8', 1.5) },
+  heart: { stem: .05, rings: [[8, { len: .5, wid: .13, fat: .7, tip: .8, curl: .7, cup: .4, colors: ['#8c2f2a', '#d95f45', '#f0a366'] }, .15, 1.2, 0], [7, { len: .4, wid: .12, fat: .7, tip: .8, curl: .7, cup: .5, colors: ['#9c3a2c', '#e07a4c', '#f4bd7c'] }, .6, 1.3, .4]], center: () => ball(.15, '#e0913a', '#f8dc96') },
 };
 const LEAF = { fat: .7, tip: .8, cup: .35, colors: ['#1f6a52', '#3fa56f', '#93dc8f'] };
 const cache = {};
@@ -119,7 +120,7 @@ export class Flower {
       }
     }
     if (sp.puff) {
-      const wisp = part('wisp', () => { const l = [{ geo: tint(new THREE.CylinderGeometry(.004, .004, .22, 4).translate(0, .11, 0), () => C('#fff3c0')) }]; for (let i = 0; i < 5; i++) l.push({ geo: petal({ len: .1, wid: .014, colors: ['#ffe27a', '#ffffff'], cup: 0 }), matrix: new THREE.Matrix4().makeTranslation(0, .22, 0).multiply(new THREE.Matrix4().makeRotationY(i * 1.257)).multiply(new THREE.Matrix4().makeRotationX(-.5)) }); return merge(l); });
+      const wisp = part('wisp', () => { const l = [{ geo: tint(new THREE.CylinderGeometry(.004, .004, .22, 4).translate(0, .11, 0), () => C('#c9a24a')) }]; for (let i = 0; i < 5; i++) l.push({ geo: petal({ len: .1, wid: .014, colors: ['#d9a53a', '#e8c86a'], cup: 0 }), matrix: new THREE.Matrix4().makeTranslation(0, .22, 0).multiply(new THREE.Matrix4().makeRotationY(i * 1.257)).multiply(new THREE.Matrix4().makeRotationX(-.5)) }); return merge(l); });
       add(part('puffc', () => ball(.06, '#c98a2a', '#ffe27a')), this.head);
       for (let i = 0; i < 26; i++) { const y = 1 - i / 25 * 1.6, a = i * 2.39996, r = Math.sqrt(Math.max(0, 1 - y * y)), g = new THREE.Group(); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); add(wisp, g); this.head.add(g); this.petals.push({ g, puff: 1 }); }
     }

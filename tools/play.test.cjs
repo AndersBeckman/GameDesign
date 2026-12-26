@@ -14,18 +14,18 @@ test('phone playthrough', async t => {
       await st(p, () => { const G = __garden; G.S.buds[0].n = 24; G.draw(); });
       const [a, m, z] = [await spot(p, 38), await spot(p, 31), await spot(p, 24)];
       await p.mouse.move(...a); await p.mouse.down(); await p.waitForSelector('#tip:not([hidden])'); /* a pause shows the card, and the drag must still work */ await p.mouse.move(...m, { steps: 4 }); await p.mouse.move(...z, { steps: 4 }); await p.mouse.up();
-      assert.deepEqual(await st(p, () => Object.keys(__garden.S.links).sort()), [K(12, 17), K(17, 22)]); assert.equal(await st(p, () => __garden.ui.mode), 'spark');
-      await p.touchscreen.tap(...z); assert.deepEqual(await st(p, () => __garden.S.path), [38, 31, 24]); assert.equal(await p.textContent('#go'), 'Fire');
+      assert.deepEqual(await st(p, () => Object.keys(__garden.S.links).sort()), [K(12, 17), K(17, 22)]); assert.deepEqual(await st(p, () => __garden.S.path), [38, 31, 24], 'a drag aims by itself');
+      await p.touchscreen.tap(...z); assert.deepEqual(await st(p, () => __garden.S.path), [38, 31, 24]); assert.equal(await p.textContent('#go'), 'Bloom');
       await p.click('#go'); await idle(p); assert.equal(await st(p, () => __garden.S.bloom), 1); assert.equal(await st(p, () => __garden.S.links['24-31'].l), 2);
       await p.reload(); await p.waitForFunction(() => window.__garden); assert.match(await p.textContent('.main'), /Continue/); await p.click('[data-m=endless]'); assert.equal(await st(p, () => __garden.S.bloom), 1);
       assert.deepEqual(p.errs, []);
     });
-    add('powers, undo, tap-tap growing, pause and restart', async () => {
+    add('powers, undo, tap growing, pause and restart', async () => {
       const p = await open(); await p.click('[data-m=endless]'); await p.waitForTimeout(700);
       const n = await st(p, () => { __garden.S.buds[0].n = 24; __garden.draw(); return 24; }), t0 = await st(p, () => __garden.S.buds[0].t);
       await p.click('[data-p=water]'); await p.touchscreen.tap(...await spot(p, n)); assert.equal(await st(p, () => __garden.S.buds[0].t), t0 + 3);
-      await p.click('[data-p=sun]'); assert.equal(await p.textContent('#energy b'), '8'); assert.equal(await st(p, () => __garden.S.sunny), true); await p.click('[data-p=seeds]'); await p.touchscreen.tap(...await spot(p, n)); assert.equal(await st(p, () => __garden.S.path.length), 3); await st(p, () => { __garden.S.links = {}; __garden.S.path = [38]; __garden.ui.mode = 'grow'; __garden.draw(); });
-      await p.touchscreen.tap(...await spot(p, 38)); await p.touchscreen.tap(...await spot(p, 39)); assert.ok(await st(p, () => __garden.S.links['38-39'])); await p.click('#undo'); assert.equal(await st(p, () => Object.keys(__garden.S.links).length), 0);
+      await p.click('[data-p=sun]'); assert.equal(await p.textContent('#energy b'), '8'); assert.equal(await st(p, () => __garden.S.sunny), true); await p.click('[data-p=seeds]'); await p.touchscreen.tap(...await spot(p, n)); assert.equal(await st(p, () => __garden.S.path.length), 3); await st(p, () => { __garden.S.links = {}; __garden.S.path = [38]; __garden.draw(); });
+      await p.touchscreen.tap(...await spot(p, 39)); assert.ok(await st(p, () => __garden.S.links['38-39'])); await p.click('#undo'); assert.equal(await st(p, () => Object.keys(__garden.S.links).length), 0);
       await p.click('#menu'); await p.click('[data-h]'); await p.click('#sheetFoot .main'); await p.click('#menu'); await p.click('[data-r]'); assert.equal(await st(p, () => __garden.S.powers.water), 1);
       assert.deepEqual(p.errs, []);
     });
@@ -50,8 +50,8 @@ test('phone playthrough', async t => {
       const c = await p.context().newCDPSession(p), at = [{ x, y: y - 14 }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); await p.waitForSelector('#tip:not([hidden])'); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); assert.equal(await st(p, () => __garden.S.path.length), 1);
       for (const [width, height] of [[360, 640], [390, 844], [430, 932], [1100, 760]]) for (const big of [false, true]) {
         await p.setViewportSize({ width, height }); await st(p, b => { const S = __garden.S; S.big = b; S.buds = [1, 3, 5].map((c, i) => ({ id: 90 + i + b * 9, n: (b ? 0 : 7) + c, type: ['bluebell', 'starlily', 'rose'][i], t: 3, need: 1 })); __garden.draw(); }, big); await p.waitForTimeout(500);
-        const r = await st(p, () => ({ hud: document.getElementById('hud').getBoundingClientRect().bottom, tags: [...document.querySelectorAll('#tags div')].map(e => e.getBoundingClientRect().top), deck: document.getElementById('panel').getBoundingClientRect().top, low: __garden.world.project(__garden.S.big ? 59 : 52, .1)[1] }));
-        assert.ok(Math.min(...r.tags) >= r.hud, `${width}x${height} big=${big} ${JSON.stringify(r)}`); assert.ok(r.low < r.deck);
+        const r = await st(p, () => ({ hud: document.getElementById('hud').getBoundingClientRect().bottom, tags: [...document.querySelectorAll('#tags div')].map(e => e.getBoundingClientRect().top), deck: document.getElementById('panel').getBoundingClientRect().top, low: __garden.world.project(__garden.S.big ? 59 : 52, .1)[1], gap: __garden.world.project(39, .1)[0] - __garden.world.project(38, .1)[0] }));
+        assert.ok(Math.min(...r.tags) >= r.hud, `${width}x${height} big=${big} ${JSON.stringify(r)}`); assert.ok(r.low < r.deck, `${width}x${height} ${JSON.stringify(r)}`); assert.ok(r.gap > 40, `spots too close at ${width}x${height} big=${big}: ${r.gap}`);
       }
       assert.deepEqual(p.errs, []);
     });

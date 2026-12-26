@@ -17,7 +17,7 @@ export const BOONS = {
   thumb:   { name: 'Green thumb',   max: 2, icon: 'sprout',text: 'Grow 1 more root every turn.' },
   fertile: { name: 'Fertile soil',  max: 1, icon: 'soil',  text: 'New roots start at medium thickness.' },
   patience:{ name: 'Slow dusk',     max: 2, icon: 'moon',  text: 'New buds wait 1 turn longer.' },
-  sister:  { name: 'Sister heart',  max: 1, icon: 'heart', text: 'A second golden heart appears. Sparks can start from either.' },
+  sister:  { name: 'Sister heart',  max: 1, icon: 'heart', text: 'A second heart appears. Sparks can start from either.' },
   weave:   { name: 'Woven roots',   max: 1, icon: 'weave', text: 'Roots may cross each other.' },
   encore:  { name: 'Encore',        max: 1, icon: 'star',  text: 'Open 2 or more flowers in one spark and the other buds do not age.' },
   moth:    { name: 'Luna moth',     max: 1, icon: 'moth',  text: 'Every 5 turns a moth opens the bud closest to wilting.' },
