@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as E from '../js/engine.js'; import { BOONS, FLOWERS, TRIALS } from '../js/data.js'; import { playTurn } from './bot.mjs';
+import * as E from '../js/engine.js'; import { BOONS, COMMON, ISLES, FLOWERS, TRIALS, FIRST_SET } from '../js/data.js'; import { playTurn } from './bot.mjs';
 const o = E.from5, K = (a, b) => E.key(o(a), o(b));
 const run = (o = {}, m = 'zen') => { const S = E.newRun(m, o); S.buds = []; S.dew = []; return S; };
 const bud = (S, n, type, t = 3) => { const b = { id: S.nid++, n, type, t, need: type === 'rose' ? 2 : 1 }; S.buds.push(b); return b; };
@@ -35,12 +35,12 @@ test('wilting ends an endless run; zen never wilts', () => {
   const Z = E.newRun('zen', { seed: 3 }); for (let i = 0; i < 50; i++) E.endTurn(Z); assert.equal(Z.wilt, 0); assert.equal(Z.over, false);
 });
 test('daily repeats exactly and lasts 20 turns', () => {
-  const go = () => { const S = E.newRun('daily', { seed: 20260101, flowers: Object.keys(FLOWERS) }); let x = 7; while (!S.over) playTurn(S, () => (x = x * 16807 % 2147483647) / 2147483647); return S; };
+  const go = () => { const S = E.newRun('daily', { seed: 20260101, flowers: COMMON }); let x = 7; while (!S.over) playTurn(S, () => (x = x * 16807 % 2147483647) / 2147483647); return S; };
   const a = go(), b = go(); assert.deepEqual(a, b); assert.equal(a.turn, 21);
 });
 test('fuzz: random runs stay valid, survive save/load, and never overlap pieces', () => {
   for (let g = 0; g < 12; g++) {
-    let S = E.newRun('endless', { seed: g, flowers: Object.keys(FLOWERS), upgrades: { gift: 1 } });
+    let S = E.newRun('endless', { seed: g, flowers: COMMON, upgrades: { gift: 1 } });
     while (!S.over && S.turn < 60) {
       S = JSON.parse(JSON.stringify(S)); playTurn(S);
       const at = [...S.hearts, ...S.stones, ...S.dew, ...S.buds.map(b => b.n)]; assert.equal(new Set(at).size, at.length);
@@ -49,7 +49,7 @@ test('fuzz: random runs stay valid, survive save/load, and never overlap pieces'
     }
   }
 });
-test('trial data: 12 boards, 3 stars at par', () => { assert.equal(TRIALS.length, 12); TRIALS.forEach((t, i) => { assert.ok(t.par > 0 && t.buds.length); assert.equal(E.trialStars(i, t.par), 3); }); });
+test('trial data: 24 boards, 3 stars at par', () => { assert.equal(TRIALS.length, 24); assert.equal(FIRST_SET, 12); TRIALS.forEach((t, i) => { assert.ok(t.par > 0 && t.buds.length); assert.equal(E.trialStars(i, t.par), 3); }); });
 
 test('powers: water, sunbeam, seed packet', () => {
   const S = run(); S.powers = { water: 1, sun: 2, seeds: 2 }; const b = bud(S, o(0), 'daisy');
@@ -83,4 +83,41 @@ test('four blooming turns in a row earn a charge of the scarcest power', () => {
 test('wide version 2 gardens load on the narrower board without losing hearts or lives', () => {
   const V = { ...E.newRun('endless', { seed: 2 }), v: 2, big: true, wilt: 1, bloom: 9, hearts: [38, 13], buds: [{ id: 5, n: 7, type: 'daisy', t: 2, need: 1 }], links: { '31-38': { l: 2, idle: 0 }, '7-15': { l: 1, idle: 0 } }, added: [], path: [38, 31] }, S = E.migrate(V);
   assert.deepEqual([S.hearts, S.wilt, Object.keys(S.links)], [[38], 1, ['31-38']]); assert.ok(S.buds.length && S.buds.every(b => E.inPlay(S, b.n)));
+});
+
+const land = (i, o = {}) => { const S = E.newRun('isle', { isle: i, seed: 5, ...o }); S.buds = []; S.dew = []; S.stones = []; S.links = {}; S.offer = null; return S; }, L = (S, a, b, l = 1) => { S.links[K(a, b)] = { l, idle: 0 }; };
+test('Myelin Isle: thick roots are free, thin ones cost 4', () => {
+  const S = land(1); L(S, 17, 22, 3); L(S, 12, 17, 1); E.trace(S, o(12)); assert.equal(E.energyLeft(S, S.path), 4);
+});
+test('Refractory Shoals: a root rests for exactly one turn after firing', () => {
+  const S = land(2); L(S, 17, 22); E.trace(S, o(17)); E.endTurn(S); assert.match(E.trace(S, o(17)), /resting/); E.endTurn(S); assert.equal(E.trace(S, o(17)), '');
+});
+test('Hebb’s Reef: a pair opens only together, and wires together', () => {
+  const S = land(3); L(S, 17, 22); L(S, 12, 17); const a = bud(S, o(17), 'daisy', 5), b = bud(S, o(12), 'daisy', 5); a.pair = b.pair = 1;
+  S.path = [22, 17].map(o); assert.equal(E.opens(S, S.path).length, 0); assert.equal(E.endTurn(S).blooms.length, 0);
+  S.path = [22, 17, 12].map(o); assert.equal(E.opens(S, S.path).length, 2); assert.equal(E.endTurn(S).blooms.length, 2); assert.equal(S.links[K(12, 17)].l, 3);
+});
+test('Hebb’s Reef: when one of a pair is gone the other opens alone', () => {
+  const S = land(3); L(S, 17, 22); bud(S, o(17), 'daisy', 5).pair = 1; S.path = [22, 17].map(o); assert.equal(E.endTurn(S).blooms.length, 1);
+});
+test('Quiet Atoll: a cap costs 2, stops the clock, then rests 4 turns', () => {
+  const S = land(4), q = S.quiet[0], n = E.HEART; S.links[E.key(n, n - 8)] = { l: 3, idle: 0 }; S.links[E.key(n - 8, n - 15)] = { l: 3, idle: 0 }; S.quiet = [n - 8]; const b = bud(S, o(0), 'daisy', 9);
+  S.path = [n, n - 8]; assert.equal(E.energyLeft(S, S.path), 8 - 1 - 2); E.endTurn(S); assert.equal(b.t, 9); let k = 0; while (!E.quietAwake(S, n - 8)) { E.endTurn(S); k++; } assert.equal(k, 4); assert.equal(b.t, 5);
+});
+test('Dopamine Dunes: repeating a kind pays less, and it recovers', () => {
+  const S = land(5); L(S, 17, 22, 3); const go = () => { S.buds = []; S.offer = null; const b = bud(S, o(17), 'daisy', 9); S.path = [22, 17].map(o); return E.endTurn(S).blooms[0].pts; };
+  assert.deepEqual([go(), go(), go()], [4, 2, 0]); for (let i = 0; i < 4; i++) { S.buds = []; E.endTurn(S); } assert.equal(E.worth(S, 'daisy'), 4);
+});
+test('Pruning Wood starts overgrown and allows one root a turn', () => { const S = E.newRun('isle', { isle: 6, seed: 5 }); assert.ok(Object.keys(S.links).length > 30); assert.equal(E.rootLimit(S), 1); });
+test('Hippocampus Harbor: buds hide after their first turn and show again on the last', () => {
+  const S = land(7), b = { id: 99, n: o(0), type: 'daisy', t: 3, need: 1, born: S.turn }; S.buds.push(b); assert.equal(E.hidden(S, b), false); E.endTurn(S); assert.equal(E.hidden(S, b), true); E.endTurn(S); assert.equal(b.t, 1); assert.equal(E.hidden(S, b), false);
+});
+test('island flowers: forget-me-not repeats, twinflower joins, aster rests, plum clears', () => {
+  const S = run(); L(S, 17, 22, 3); L(S, 12, 17, 3); L(S, 7, 12, 3); L(S, 22, 28); S.links[K(22, 28)].idle = 1; S.boons.deep = 2; const far = bud(S, o(4), 'daisy', 9);
+  bud(S, o(17), 'poppy'); bud(S, o(12), 'forget'); bud(S, o(7), 'plum'); S.path = [22, 17, 12, 7].map(o); E.endTurn(S); assert.equal(S.bonusEnergy, 3 + 3 + 1); assert.equal(S.links[K(22, 28)], undefined);
+  S.buds = [far, { id: 77, n: o(17), type: 'twin', t: 5, need: 1 }]; S.offer = null; S.path = [22, 17].map(o); E.endTurn(S); assert.equal(E.routeTo({ ...S, bonusEnergy: 90 }, [E.HEART], far.n)?.at(-1), far.n);
+});
+test('fuzz: every island stays valid through whole runs', () => {
+  for (let i = 1; i < 8; i++) for (let g = 0; g < 4; g++) { let S = E.newRun('isle', { isle: i, seed: g, perks: 7, upgrades: { spark: 2 } }), x = g + 3; const rand = () => (x = x * 16807 % 2147483647) / 2147483647;
+    while (!S.over && S.turn < 80) { S = JSON.parse(JSON.stringify(S)); playTurn(S, rand); const at = [...S.hearts, ...S.stones, ...S.dew, ...(S.quiet || []), ...S.buds.map(b => b.n)]; assert.equal(new Set(at).size, at.length); for (const e of Object.values(S.links)) assert.ok(e.l >= 1 && e.l <= 3); } }
 });

@@ -8,7 +8,60 @@ export const FLOWERS = {
   rose:      { name: 'Velvet rose',  pts: 4, turns: 2,  unlock: 25, weight: 4,  color: '#ff5d86', text: 'Needs two sparks to open. Worth 4.' },
   lotus:     { name: 'Glass lotus',  pts: 2, turns: 0,  unlock: 45, weight: 3,  color: '#ffb3dc', text: 'Thickens every root touching it to the maximum.' },
   starlily:  { name: 'Star lily',    pts: 5, turns: -1, unlock: 75, weight: 2,  color: '#a9fff0', text: 'Rare and impatient. Worth 5.' },
+  // Island natives: each grows on its own island, then joins Four Seasons once that island is behind you.
+  iris:      { name: 'Sheath iris',   pts: 2, turns: 0, isle: 1, weight: 4, color: '#8a6cc4', text: 'Thickens every root this spark crossed to the maximum.' },
+  aster:     { name: 'Rest aster',    pts: 1, turns: 0, isle: 2, weight: 4, color: '#5b6fb5', text: 'No bud ages this turn.' },
+  twin:      { name: 'Twinflower',    pts: 1, turns: 0, isle: 3, weight: 4, color: '#e58fa6', text: 'Sends a root to the nearest bud that isn’t joined yet.' },
+  hush:      { name: 'Hush poppy',    pts: 1, turns: 0, isle: 4, weight: 4, color: '#9db8c9', text: 'Calms the most urgent bud: it waits 3 turns longer.' },
+  dahlia:    { name: 'Wonder dahlia', pts: 1, turns: 0, isle: 5, weight: 4, color: '#d8517f', text: 'A surprise: worth anything from 1 to 6 points.' },
+  plum:      { name: 'Plum blossom',  pts: 1, turns: 0, isle: 6, weight: 4, color: '#eab0bd', text: 'Clears up to 5 idle thin roots. Each gives +1 energy next turn.' },
+  forget:    { name: 'Forget-me-not', pts: 2, turns: 0, isle: 7, weight: 4, color: '#6fa3dc', text: 'Remembers: repeats the ability of the last flower you opened.' },
 };
+export const COMMON = Object.keys(FLOWERS).filter(f => !FLOWERS[f].isle);
+
+// The prestige campaign. Each island changes one rule, taken from how real neurons work.
+export const ISLES = [
+  { rule: 'myelin', name: 'Myelin Isle', idea: 'Saltatory conduction', native: 'iris', flowers: ['daisy', 'poppy', 'iris'], goal: { stat: 'bloom', n: 36 }, turns: 0,
+    text: 'Fully thick roots are free to cross, but thin ones cost 4. Build a fast highway.',
+    science: 'Many nerve fibers are wrapped in myelin, a fatty sheath with small gaps called nodes of Ranvier. The signal is renewed only at the gaps, so it seems to leap from one to the next. That is faster and takes less energy.' },
+  { rule: 'refractory', name: 'Refractory Shoals', idea: 'The refractory period', native: 'aster', flowers: ['daisy', 'bluebell', 'dandelion', 'aster'], goal: { stat: 'bloom', n: 42 }, turns: 0,
+    text: 'A root that just carried a spark must rest for a turn. Keep a second way open.',
+    science: 'Right after a neuron fires, its sodium channels need a moment to reset, and for about a millisecond it can’t fire again. This limits how fast it can signal, and helps the signal travel one way instead of turning back.' },
+  { rule: 'hebb', name: 'Hebb’s Reef', idea: 'Hebbian learning', native: 'twin', flowers: ['daisy', 'poppy', 'dandelion', 'twin'], goal: { stat: 'bloom', n: 28 }, turns: 1,
+    text: 'A dotted arc joins two buds that open only when one spark reaches both. The roots between them then turn thick.',
+    science: 'In 1949 Donald Hebb proposed that when one neuron keeps helping another to fire, their connection grows stronger. Carla Shatz later put it as “cells that fire together wire together”. Long-term potentiation, seen in real synapses, fits the idea.' },
+  { rule: 'quiet', name: 'The Quiet Atoll', idea: 'Inhibition', native: 'hush', flowers: ['daisy', 'poppy', 'lotus', 'hush'], goal: { stat: 'bloom', n: 42 }, turns: -1,
+    text: 'Buds are hasty here. Passing a blue quiet cap costs 2 extra energy, but no bud ages that turn. The cap then rests for 4 turns.',
+    science: 'Not every neuron says “go”. Roughly one in five neurons in the cortex is inhibitory, and most of those use a messenger called GABA to calm their neighbors. Without enough of this brake, activity can run away, as in a seizure.' },
+  { rule: 'dopamine', name: 'Dopamine Dunes', idea: 'Reward prediction error', native: 'dahlia', flowers: ['daisy', 'poppy', 'bluebell', 'rose', 'dahlia'], goal: { stat: 'score', n: 100 }, turns: -1,
+    text: 'A flower you haven’t opened lately is worth 4 points. Open the same kind again and it is expected, so it pays less. Chase surprises.',
+    science: 'Many dopamine neurons don’t signal reward itself. Wolfram Schultz and colleagues found they fire when a reward is better than expected, stay level when it was fully predicted, and dip when an expected reward doesn’t come.' },
+  { rule: 'prune', name: 'Pruning Wood', idea: 'Synaptic pruning', native: 'plum', flowers: ['daisy', 'bluebell', 'lotus', 'rose', 'plum'], goal: { stat: 'bloom', n: 42 }, turns: -1,
+    text: 'The wood starts overgrown with thin roots, and you can grow only 1 a turn. What you don’t use soon fades. Choose what to keep.',
+    science: 'A young brain makes far more synapses than it will keep. Through childhood and adolescence, connections that are used tend to be strengthened, while many that are not are cleared away, partly by immune cells called microglia.' },
+  { rule: 'memory', name: 'Hippocampus Harbor', idea: 'Place cells', native: 'forget', flowers: ['daisy', 'poppy', 'bluebell', 'starlily', 'forget'], goal: { stat: 'bloom', n: 36 }, turns: 0,
+    text: 'Fog hides each bud after the turn it sprouts, and lifts only on its last turn. Remember where they are.',
+    science: 'In 1971 John O’Keefe and Jonathan Dostrovsky described neurons in the rat hippocampus that fire when the animal is in one particular place. Together, such place cells act as a map that helps us find our way and remember where things happened.' },
+];
+
+// What each prestige leaves you with, for good. The n-th prestige grants the n-th perk.
+export const PERKS = [
+  { name: 'Spare petal',    icon: 'petal',  text: '+1 heart petal.' },
+  { name: 'Early roots',    icon: 'sprout', text: '+2 roots on the first turn.' },
+  { name: 'Deep pockets',   icon: 'can',    text: 'Hold up to 4 charges of each power.' },
+  { name: 'Warm wake',      icon: 'sun',    text: '+1 energy every turn.' },
+  { name: 'Nectar sense',   icon: 'drop',   text: 'Earn half as much nectar again.' },
+  { name: 'Old growth',     icon: 'root',   text: 'Start with four medium roots around the heart.' },
+  { name: 'Second nature',  icon: 'star',   text: 'Choose a boon before the first turn.' },
+];
+// The bar for the first prestige. Each later one needs the current island won.
+export const PRESTIGE_BAR = [
+  { stat: 'blooms', goal: 300, name: 'Open 300 flowers' },
+  { stat: 'season', goal: 4,   name: 'Turn 4 seasons in one garden' },
+  { stat: 'firstSet', goal: 12, name: 'Earn 2 stars or more in the first 12 trials' },
+];
+// TEMPORARY: shows the "Test prestige" button. Set to false (or delete it) when testing is done.
+export const TEST_PRESTIGE = true;
 
 // Picked one at a time each time the season turns. They last for the run.
 export const BOONS = {
@@ -55,15 +108,19 @@ export const MILESTONES = [
   { id: 's4',   stat: 'season',  goal: 4,   name: 'See a second spring', nectar: 60 },
   { id: 'd25',  stat: 'dew',     goal: 25,  name: 'Drink 25 dewdrops', nectar: 30 },
   { id: 't12',  stat: 'stars',   goal: 12,  name: 'Earn 12 trial stars', nectar: 40 },
-  { id: 't36',  stat: 'stars',   goal: 36,  name: 'Perfect every trial', nectar: 150 },
+  { id: 't36',  stat: 'stars',   goal: 36,  name: 'Earn 36 trial stars', nectar: 150 },
+  { id: 't72',  stat: 'stars',   goal: 72,  name: 'Perfect every trial', nectar: 250 },
+  { id: 'i1',   stat: 'isles',   goal: 1,   name: 'Win your first island', nectar: 40 },
+  { id: 'i7',   stat: 'isles',   goal: 7,   name: 'Win all seven islands', nectar: 300 },
   { id: 'dy5',  stat: 'dailies', goal: 5,   name: 'Play 5 daily gardens', nectar: 50 },
-  { id: 'all',  stat: 'kinds',   goal: 7,   name: 'Grow all 7 flowers', nectar: 60 },
+  { id: 'all',  stat: 'kinds',   goal: 7,   name: 'Grow all 7 common flowers', nectar: 60 },
 ];
 
 export const MODES = {
+  isle: { name: 'The Archipelago', text: 'Seven islands, each with a rule borrowed from real neurons.' },
   endless: { name: 'Four Seasons', text: 'The garden grows with every season, and so does the challenge.' },
   daily:   { name: 'Daily Garden', text: 'The same garden for everyone today. 20 turns, best score counts.' },
-  trials:  { name: 'Trials',       text: 'Twelve hand-sized puzzles. Open every bud in as few turns as you can.' },
+  trials:  { name: 'Trials',       text: 'Small puzzles. Open every bud in as few turns as you can.' },
   zen:     { name: 'Stillwater',   text: 'Nothing wilts and nothing ends. Just grow.' },
 };
 
@@ -93,4 +150,18 @@ export const TRIALS = [
   T('Lotus road',    5, 'd.d.d ..... ..l.. ..... ..H.. ..... .....'),
   T('Four corners',  6, 'd...d ..... ..... ..H.. ..... ..... d...d'),
   T('Long night',    10, 'r...s .#.#. ..w.. .#*#. ..H.. ..... p...r'),
+  // Second set: opens once the first twelve all have 2 stars or more (see FIRST_SET).
+  T('Zigzag',        6, 'd...d .#.#. d...d .#.#. ..H.. ..... .....'),
+  T('Garden wall',   7, '.d.d. #.#.# ..... ..p.. ..H.. #.#.# .d.d.'),
+  T('Rose window',   7, '..r.. .#.#. r...r ..... ..H.. ..... .....'),
+  T('Dew ladder',    4, 'd.... *.... .*... #.*.. ..H.. ....# d...d'),
+  T('Lily leap',     8, 's...s ..... .#.#. ..*.. ..H.. .#.#. s...s'),
+  T('Wind and wheel',11, 'w.d.w ..... d.#.d ..... ..H.. ..... w.d.w'),
+  T('Lotus crossing',8, 'd.l.d #...# ..... .#.#. ..H.. ..... d.l.d'),
+  T('Three roses',   7, 'r...r ..... .#.#. ..p.. ..H.. ..... ..r..'),
+  T('Bell tower',    6, '..b.. .#d#. ..d.. .#d#. ..H.. ..... b...b'),
+  T('The long way',  7, '#d#d# ..... #.#.# ..... H.... ..... d.#.d'),
+  T('Full bloom',    9, 'd.p.d ..... b.l.b ..... ..H.. ..... d.w.d'),
+  T('Night garden',  12, 'd.s.d #.*.# r...r .#.#. ..H.. *...* d.l.d'),
 ];
+export const FIRST_SET = 12;

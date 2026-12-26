@@ -15,3 +15,10 @@ It is a plain web app with no build step: `npm start`, then open http://localhos
 `npm test` checks the rules, proves every trial can be solved at par, and plays the game by touch in a phone-sized browser (needs Playwright). `npm run balance` has a bot play many runs and prints how long they last. `node tools/shots.cjs <folder>` takes screenshots.
 
 When you change files, raise `CACHE` in `sw.js`.
+
+## Prestige and the Archipelago
+
+- The bar for the first prestige is `PRESTIGE_BAR` in `js/data.js`. Each later prestige needs the newest island won.
+- A prestige resets nectar and greenhouse upgrades, and grants the next entry in `PERKS` and `ISLES`.
+- **Temporary:** `TEST_PRESTIGE` in `js/data.js` shows the "Test prestige" button. Set it to `false` to remove it.
+- `node tools/isles.mjs` reports how often a careful and a careless bot win each island.

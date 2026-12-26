@@ -84,6 +84,13 @@ const SPEC = {
   rose: { stem: .4, rings: [[5, { len: .36, wid: .2, fat: .66, tip: .55, curl: -.25, cup: .3, colors: ['#8e1244', '#ff4f7e', '#ff8fae'] }, .32, 1.2, 0], [5, { len: .32, wid: .185, fat: .66, tip: .55, curl: .1, cup: .5, colors: ['#8e1244', '#f7406f', '#ff7fa2'] }, .72, 1.3, .63], [4, { len: .29, wid: .16, fat: .66, tip: .55, curl: .25, cup: .7, colors: ['#7d0d3b', '#e83163', '#ff6c93'] }, 1.05, 1.42, .2], [3, { len: .26, wid: .12, fat: .66, tip: .55, curl: .5, cup: .9, colors: ['#6a0a32', '#d92556', '#ff5a85'] }, 1.28, 1.5, .8]], center: () => ball(.06, '#7d0d3b', '#d92556', 1.6) },
   lotus: { stem: .12, pad: true, rings: [[9, { len: .46, wid: .115, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#f3e3b0', '#e9a3c4', '#cf5c95'] }, .12, 1.25, 0], [8, { len: .4, wid: .105, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#f3e3b0', '#efb4d0', '#d9709f'] }, .5, 1.35, .35], [6, { len: .32, wid: .09, fat: .72, tip: .8, curl: .4, cup: .6, colors: ['#f6ebc4', '#f3c6db', '#e089b0'] }, .9, 1.45, .1]], center: () => seeds(.075, 18, .017, '#e8a93a', '#fff0a0') },
   starlily: { stem: .5, rings: [[3, { len: .5, wid: .12, fat: .7, tip: .85, curl: -.95, cup: .3, colors: ['#f0d878', '#2fa79b', '#7fd0c4', '#cdeee6'] }, .52, 1.4, 0], [3, { len: .5, wid: .14, fat: .7, tip: .85, curl: -.85, cup: .3, colors: ['#f0d878', '#27968c', '#6cc5ba', '#c0e8e0'] }, .4, 1.38, 1.05]], stamens: true, center: () => ball(.04, '#5fe8d2', '#fff6b8', 1.5) },
+  iris: { stem: .5, rings: [[3, { len: .44, wid: .17, fat: .6, tip: .7, curl: -1.3, cup: .2, colors: ['#f0c850', '#6f4fb0', '#9478cf', '#b9a3e6'] }, .5, 1.4, 0], [3, { len: .38, wid: .15, fat: .6, tip: .7, curl: .5, cup: .6, colors: ['#5b3f98', '#8a6cc4', '#c6b4ee'] }, 1.15, 1.48, 1.05]], center: () => ball(.045, '#e8a93a', '#fff0a0', 1.5) },
+  aster: { stem: .38, rings: [[17, { len: .36, wid: .04, fat: .8, tip: .5, curl: -.2, colors: ['#3d4f94', '#5b6fb5', '#93a4de'] }, .15, 1.42, 0], [15, { len: .28, wid: .036, fat: .8, tip: .5, curl: 0, colors: ['#4a5ca3', '#7688cc', '#a9b7ea'] }, .5, 1.45, .2]], center: () => seeds(.095, 26, .02, '#d99a2a', '#ffe58a') },
+  twin: { stem: .5, bells: { n: 2, lo: '#d8628a', hi: '#ffd9e2' } },
+  hush: { stem: .42, rings: [[4, { len: .4, wid: .26, fat: .62, tip: .6, curl: .5, cup: .35, colors: ['#4d6474', '#8aa8bb', '#b9d0dc', '#dfeaf0'] }, .4, 1.3, 0], [4, { len: .32, wid: .22, fat: .62, tip: .6, curl: .55, cup: .4, colors: ['#4d6474', '#9db8c9', '#cfe0e8'] }, .72, 1.38, .78]], center: () => seeds(.08, 22, .02, '#44596a', '#e8f1c0') },
+  dahlia: { stem: .42, rings: [[12, { len: .4, wid: .08, fat: .75, tip: .7, curl: .3, cup: .9, colors: ['#7d1545', '#d8517f', '#f7a8c0'] }, .1, 1.3, 0], [11, { len: .34, wid: .075, fat: .75, tip: .7, curl: .3, cup: .9, colors: ['#7d1545', '#cf4676', '#f394b2'] }, .42, 1.36, .28], [9, { len: .28, wid: .065, fat: .75, tip: .7, curl: .3, cup: 1, colors: ['#6d0f3a', '#c53a6b', '#ec7da0'] }, .78, 1.42, .1], [6, { len: .2, wid: .05, fat: .75, tip: .7, curl: .3, cup: 1, colors: ['#5c0b30', '#b42e5e', '#e0668d'] }, 1.15, 1.48, .4]], center: () => ball(.04, '#8a1a48', '#f0b050', 1.3) },
+  plum: { stem: .36, rings: [[5, { len: .33, wid: .2, fat: .55, tip: .5, curl: .25, cup: .4, colors: ['#c4607c', '#eab0bd', '#fbe6ea'] }, .25, 1.3, 0], [5, { len: .25, wid: .15, fat: .55, tip: .5, curl: .3, cup: .5, colors: ['#c4607c', '#f0bfca', '#fff0f2'] }, .65, 1.38, .63]], stamens: true, center: () => ball(.045, '#c04a68', '#f2d060') },
+  forget: { stem: .4, rings: [[5, { len: .33, wid: .19, fat: .5, tip: .45, curl: -.1, cup: .15, colors: ['#f7f3e0', '#5f94d6', '#8fbcec'] }, .18, 1.35, 0]], center: () => ball(.075, '#e0a030', '#ffe27a', .7) },
   heart: { stem: .05, rings: [[8, { len: .5, wid: .13, fat: .7, tip: .8, curl: .7, cup: .4, colors: ['#8c2f2a', '#d95f45', '#f0a366'] }, .15, 1.2, 0], [7, { len: .4, wid: .12, fat: .7, tip: .8, curl: .7, cup: .5, colors: ['#9c3a2c', '#e07a4c', '#f4bd7c'] }, .6, 1.3, .4]], center: () => ball(.15, '#e0913a', '#f8dc96') },
 };
 const LEAF = { fat: .7, tip: .8, cup: .35, colors: ['#1f6a52', '#3fa56f', '#93dc8f'] };
@@ -111,12 +118,12 @@ export class Flower {
     }
     if (sp.stamens) for (let i = 0; i < 6; i++) { const s = add(part('stamen', () => merge([{ geo: tint(new THREE.CylinderGeometry(.006, .006, .26, 5).translate(0, .13, 0), () => C('#eafff0')) }, { geo: ball(.022, '#ffb53d', '#ffe07a', 1.4, 6), matrix: new THREE.Matrix4().makeTranslation(0, .27, 0) }])), this.head); s.rotation.set(.5, i * 1.047, 0, 'YXZ'); }
     if (sp.bells) {
-      const bell = part('bell', () => { const pts = []; for (let i = 0; i <= 10; i++) { const v = i / 10; pts.push(new THREE.Vector2(.015 + .085 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2) + .06 * Math.pow(v, 6), -v * .2)); } return tint(new THREE.LatheGeometry(pts, 14), (x, y) => C('#4a5fe0').lerp(C('#b9d2ff'), Math.pow(-y / .2, 1.4))); });
+      const nb = sp.bells.n || 6, bell = part(type + 'bell', () => { const pts = []; for (let i = 0; i <= 10; i++) { const v = i / 10; pts.push(new THREE.Vector2(.015 + .085 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2) + .06 * Math.pow(v, 6), -v * .2)); } return tint(new THREE.LatheGeometry(pts, 14), (x, y) => C(sp.bells.lo || '#4a5fe0').lerp(C(sp.bells.hi || '#b9d2ff'), Math.pow(-y / .2, 1.4))); });
       const clap = part('clap', () => ball(.022, '#ffd36e', '#fff2bd', 1, 6));
-      for (let i = 0; i < 6; i++) {
-        const g = new THREE.Group(), a = i * 2.2, y = -.4 + i * .08, q = i === 5 ? .02 : .13;
+      for (let i = 0; i < nb; i++) {
+        const two = nb === 2, g = new THREE.Group(), a = two ? i * Math.PI : i * 2.2, y = two ? .04 : -.4 + i * .08, q = two ? .15 : i === 5 ? .02 : .13;
         g.position.set(Math.cos(a) * q, y, Math.sin(a) * q); g.rotation.z = -Math.cos(a) * .4; g.rotation.x = Math.sin(a) * .4;
-        add(bell, g); add(clap, g).position.y = -.2; this.head.add(g); this.petals.push({ g, bell: 1 });
+        add(bell, g); add(clap, g).position.y = -.2; g.userData.s = two ? 1.55 : 1; this.head.add(g); this.petals.push({ g, bell: 1 });
       }
     }
     if (sp.puff) {
@@ -130,7 +137,7 @@ export class Flower {
     this.t = t;
     if (this.heart && this.type !== 'heart') this.heart.scale.setScalar(.3 + .7 * t); // tucked away while the bud is shut
     for (const p of this.petals) {
-      if (p.bell) p.g.scale.setScalar(.5 + .5 * t); else if (p.puff) p.g.scale.set(1, .35 + .65 * t, 1).multiplyScalar(.75 + .25 * t);
+      if (p.bell) p.g.scale.setScalar((.5 + .5 * t) * p.g.userData.s); else if (p.puff) p.g.scale.set(1, .35 + .65 * t, 1).multiplyScalar(.75 + .25 * t);
       else { p.g.rotation.x = -(p.shut + (p.open - p.shut) * t); const s = .85 + .15 * t; p.g.scale.set(s * (1.35 - .35 * t), s, s); }
     }
   }

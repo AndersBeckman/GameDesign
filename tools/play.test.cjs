@@ -1,4 +1,4 @@
-// Plays the real page with real touches: node --test tools/play.test.cjs (CASE=0..4 runs one case)
+// Plays the real page with real touches: node --test tools/play.test.cjs (CASE=0..6 runs one case)
 const test = require('node:test'), assert = require('node:assert/strict'), { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const o = n => (Math.floor(n / 5) + 1) * 7 + n % 5 + 1, K = (a, b) => [o(a), o(b)].sort((x, y) => x - y).join('-'); // old 5x7 numbering -> board
 const root = path.join(__dirname, '..'), types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -39,7 +39,7 @@ test('phone playthrough', async t => {
       const p = await open({ viewport: { width: 360, height: 640 } }); await p.click('[data-m=trials]'); await p.click('[data-t="0"]'); await p.waitForTimeout(500);
       const pts = [await spot(p, 38), await spot(p, 31), await spot(p, 24)]; await p.mouse.move(...pts[0]); await p.mouse.down(); await p.mouse.move(...pts[1], { steps: 3 }); await p.mouse.move(...pts[2], { steps: 3 }); await p.mouse.up(); await p.touchscreen.tap(...pts[2]); await p.click('#go');
       await p.waitForSelector('#sheetFoot .main'); assert.equal(await p.textContent('#sheetFoot .main'), 'Next'); await p.click('#sheetFoot .main'); await p.click('#menu'); await p.click('#sheetFoot button');
-      await p.click('#openBook'); assert.equal(await p.locator('.row img').count(), 7); await p.click('#sheetFoot .main'); await p.click('#openGoals'); await p.click('#sheetFoot .main');
+      await p.click('#openBook'); assert.equal(await p.locator('.row img').count(), 14); await p.click('#sheetFoot .main'); await p.click('#openGoals'); await p.click('#sheetFoot .main');
       await p.click('[data-m=daily]'); assert.equal(await st(p, () => __garden.S.mode), 'daily'); await p.click('#menu'); await p.click('#sheetFoot button');
       await p.click('[data-m=endless]'); await st(p, () => { const G = __garden, S = G.S; S.bloom = 4; S.buds[0].n = 31; S.links['31-38'] = { l: 3, idle: 0 }; S.path = [38, 31]; G.draw(); }); await p.click('#go'); await p.click('[data-b]'); assert.equal(await st(p, () => Object.keys(__garden.S.boons).length), 1); assert.equal(await st(p, () => __garden.S.big), true);
       assert.equal(await st(p, () => document.documentElement.scrollWidth <= innerWidth), true); assert.deepEqual(p.errs, []);
@@ -54,6 +54,19 @@ test('phone playthrough', async t => {
         assert.ok(Math.min(...r.tags) >= r.hud, `${width}x${height} big=${big} ${JSON.stringify(r)}`); assert.ok(r.low < r.deck, `${width}x${height} ${JSON.stringify(r)}`); assert.ok(r.gap > 40, `spots too close at ${width}x${height} big=${big}: ${r.gap}`);
       }
       assert.deepEqual(p.errs, []);
+    });
+    add('harder trials open at 2 stars each; the first prestige has a real bar', async () => {
+      const p = await open(); const put = (n, blooms, season) => st(p, ([n, blooms, season]) => { const v = JSON.parse(localStorage['sg3-profile'] || '{"v":1}'); v.best = { endless: 0, daily: {}, trials: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, 1])) }; v.stats = { blooms, season }; v.earned = 500; v.up = { petals: 1 }; v.done = []; localStorage['sg3-profile'] = JSON.stringify(v); }, [n, blooms, season]);
+      await put(11, 300, 4); await p.reload(); await p.waitForFunction(() => window.__garden); await p.click('[data-m=trials]'); assert.equal(await p.isDisabled('[data-t="12"]'), true); await p.click('#sheetFoot button'); await p.click('[data-m=isle]'); assert.equal(await p.locator('#sheetFoot button').count(), 1); assert.equal(await p.locator('[data-i]').count(), 0); await p.click('#sheetFoot .main');
+      await put(12, 300, 4); await p.reload(); await p.waitForFunction(() => window.__garden); await p.click('[data-m=trials]'); await p.click('[data-t="12"]'); assert.equal(await st(p, () => __garden.S.trial), 12); await p.click('#menu'); await p.click('#sheetFoot button');
+      await p.click('[data-m=isle]'); await p.click('#sheetFoot .main'); await p.click('#sheetFoot .main'); const v = await st(p, () => JSON.parse(localStorage['sg3-profile'])); assert.equal(v.p, 1); assert.deepEqual(v.up, {}); assert.equal(v.earned, 0); assert.equal(await p.textContent('#sheetFoot .main'), 'Set sail'); assert.deepEqual(p.errs, []);
+    });
+    add('test prestige opens every island, a win allows a real prestige, and undo restores', async () => {
+      const p = await open({ viewport: { width: 360, height: 640 } }); await st(p, () => { localStorage['sg3-profile'] = JSON.stringify({ v: 1, earned: 90, up: { petals: 1 }, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} } }); }); await p.reload(); await p.waitForFunction(() => window.__garden);
+      for (let i = 1; i <= 7; i++) { await p.click('[data-m=isle]'); await p.click('[data-test]'); await p.click('#sheetFoot .main'); await p.click('#sheetFoot .main'); assert.equal(await st(p, () => __garden.S.isle), i); if (await p.isVisible('[data-b]')) await p.locator('[data-b]').first().click(); await st(p, () => { const S = __garden.S; S.offer = null; S.buds[0].pair = 0; S.buds.length = 1; S.buds[0].n = 31; S.stones = []; S.quiet = S.quiet && [23]; S.links['31-38'] = { l: 3, idle: 0 }; S.path = [38, 31]; S.bloom = S.score = 200; __garden.draw(); }); if (i < 7) { await p.click('#menu'); await p.click('#sheetFoot button'); } }
+      await p.click('#go'); await p.waitForSelector('.science'); await p.click('#sheetFoot button'); assert.equal(await p.locator('[data-i]').count(), 7); assert.equal(await p.isDisabled('[data-test]'), true); await p.click('[data-undo]'); const v = await st(p, () => JSON.parse(localStorage['sg3-profile'])); assert.equal(v.p, 0); assert.deepEqual(v.up, { petals: 1 }); assert.equal(v.earned, 90); assert.deepEqual(v.isles, {}); assert.equal(await p.locator('[data-i]').count(), 0);
+      await p.click('[data-test]'); await p.click('#sheetFoot .main'); await p.click('#sheetFoot .main'); await st(p, () => { const S = __garden.S; S.buds.length = 1; S.buds[0].n = 31; S.links['31-38'] = { l: 3, idle: 0 }; S.path = [38, 31]; S.bloom = 200; __garden.draw(); }); await p.click('#go'); await p.waitForSelector('.science'); assert.equal(await p.textContent('#sheetFoot .main'), 'Prestige'); await p.click('#sheetFoot .main'); await p.click('#sheetFoot .main'); assert.equal(await st(p, () => JSON.parse(localStorage['sg3-profile']).p), 2);
+      assert.equal(await st(p, () => document.documentElement.scrollWidth <= innerWidth), true); assert.deepEqual(p.errs, []);
     });
   for (const [i, [name, fn]] of cases.entries()) if (!only || i === +only) await t.test(name, { timeout: 45000 }, fn);
   await b.close(); srv.close();

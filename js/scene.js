@@ -1,6 +1,6 @@
 // The 3D garden: an island on a moonlit lake. Reads the run state, never changes it.
 import * as THREE from '../vendor/three.module.min.js';
-import { N, W, H, col, row, inPlay } from './engine.js';
+import { N, W, H, col, row, inPlay, hidden, isTired, quietAwake } from './engine.js';
 import { Flower, bakedFlower, paint, tint, merge, petal, ball, color as C } from './flowers.js';
 
 const V3 = THREE.Vector3, GAP = 1.12;
@@ -17,6 +17,14 @@ const PALETTES = [
   { paper: '#f4ecd9', wash: '#c9d9b8', water: '#d5e3dc', moss: '#e4e3c0', leaf: '#8fb583', drift: '#a9b84a' },
   { paper: '#f5e8d2', wash: '#efc48f', water: '#e2ded0', moss: '#efdfb8', leaf: '#e0904a', drift: '#d9803c' },
   { paper: '#f1ebe0', wash: '#bccbd9', water: '#d6dfe4', moss: '#edebe4', leaf: '#a9bfd2', drift: '#9fb6cc' },
+  // the seven islands
+  { paper: '#f6efdf', wash: '#d9c9e6', water: '#e2dfe6', moss: '#efe6d2', leaf: '#b7a1d6', drift: '#c9b6e6' },
+  { paper: '#eef0e6', wash: '#a9c6c9', water: '#c3dbdb', moss: '#e3e0cc', leaf: '#86aeb0', drift: '#a8c8cc' },
+  { paper: '#f7ebdd', wash: '#f2b7a4', water: '#bfe0da', moss: '#f3e3cc', leaf: '#ee9a86', drift: '#f0a08c' },
+  { paper: '#edece6', wash: '#aab9cf', water: '#cbd6e0', moss: '#dfe3dc', leaf: '#93a8c4', drift: '#9db8d6' },
+  { paper: '#f8ebcf', wash: '#f0b56a', water: '#eadcb8', moss: '#f3dba6', leaf: '#d98a5a', drift: '#e8b060' },
+  { paper: '#f1ead6', wash: '#c2b27e', water: '#d8dcc6', moss: '#ddd6ae', leaf: '#9a9a52', drift: '#c48a48' },
+  { paper: '#eeeeea', wash: '#b4c4cc', water: '#c6d6dc', moss: '#e4e3d8', leaf: '#8fa9b2', drift: '#dfe6ea' },
 ].map(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, C(v)])));
 const INK = '#5b4c42';
 
@@ -137,9 +145,9 @@ export function createScene(canvas) {
     for (let i = 0; i < 7; i++) { const a = i * 2.4 + seed, q = i ? .52 * s : 0; crowns.push({ geo: blob((i ? .5 : .72) * s, seed + i), matrix: M(x + L * .3 + Math.cos(a) * q, y + h + .25 * s + (i % 3) * .2 * s, z + Math.sin(a) * q * .8) }); }
   };
   tree(-2.5, -4.75, 1.15, 1); tree(2.75, -4.6, .95, 5); tree(.6, -5.1, .8, 9); tree(-1.0, -5.25, .62, 13);
-  mesh(merge(trunks), propMat, isle); const crown = mesh(merge(crowns), leafMat, isle); crown.receiveShadow = false;
+  const wood = mesh(merge(trunks), propMat, isle), crown = mesh(merge(crowns), leafMat, isle); crown.receiveShadow = false; isle.userData.trees = [wood, crown];
   { // cottage with lit windows
-    const g = new THREE.Group(); const [hx, hz] = out(1.62, -4.5); g.position.set(hx, ground(hx, hz) - .03, hz); g.rotation.y = -.25; g.scale.setScalar(.92); isle.add(g);
+    const g = isle.userData.house = new THREE.Group(); const [hx, hz] = out(1.62, -4.5); g.position.set(hx, ground(hx, hz) - .03, hz); g.rotation.y = -.25; g.scale.setScalar(.92); isle.add(g);
     const wall = tint(new THREE.CylinderGeometry(.42, .47, .62, 14).translate(0, .31, 0), (x, y) => C('#a08a96').lerp(C('#fff0dc'), y / .62));
     const roofG = new THREE.ConeGeometry(.68, .78, 16, 6), rp = roofG.attributes.position; for (let i = 0; i < rp.count; i++) { const t = (rp.getY(i) + .39) / .78; rp.setX(i, rp.getX(i) * (1 - Math.sin(t * Math.PI) * .22) + t * t * .12); rp.setZ(i, rp.getZ(i) * (1 - Math.sin(t * Math.PI) * .22)); } roofG.computeVertexNormals();
     const roof = tint(roofG, (x, y, z, i) => C('#6d2f5c').lerp(C('#e56a7d'), (y + .39) / .78 * .7 + (i % 2) * .16));
@@ -168,14 +176,49 @@ export function createScene(canvas) {
   }
   return isle;
   }
+  const quietCap = tint(new THREE.SphereGeometry(.13, 14, 8, 0, 7, 0, 1.7).scale(1, .75, 1), (x, y) => C('#4a78b8').lerp(C('#b4d4f0'), y / .1)), quietStalk = tint(new THREE.CylinderGeometry(.028, .042, .2, 8).translate(0, .1, 0), () => C('#eef2f4'));
   const isles = {}; let big = false, growing = false, isle;
   function setBoard(b, animate) {
     if (isle && big === b) return;
     if (isle) scene.remove(isle);
-    big = b; isle = isles[b] ??= buildIsland(b); scene.add(isle); const from = shot.play; lake.material.uniforms.g.value = b ? 1.12 : 1; lastOrbs = ''; frame();
+    big = b; isle = isles[b] ??= buildIsland(b); scene.add(isle); const from = shot.play; lake.material.uniforms.g.value = b ? 1.12 : 1; lastOrbs = ''; frame(); dress();
     if (!animate || calm) { isle.scale.setScalar(1); return; }
     growing = true; anim(1.5, t => { const to = shot.goal; if (t === 1) growing = false; const k = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; shot.play = { p: from.p.clone().lerp(to.p, k), l: to.l, oy: lerp(from.oy, to.oy, k) }; isle.scale.set(lerp(.8, 1, ease(t)), 1, lerp(.8, 1, ease(t))); });
   }
+
+  // ---- each campaign island has its own landmarks
+  let themeNo = 0, themeG = null; const themes = {};
+  const seaMat = paint({ wash: .8 }), solid = (g, lo, hi, top = 1) => tint(g, (x, y) => C(lo).lerp(C(hi), Math.min(1, Math.max(0, y / top))));
+  function makeTheme(i) {
+    const g = new THREE.Group(), L = [], put = (geo, x, y, z, s = 1, ry = 0, sy = s) => L.push({ geo, matrix: M(x, y, z, s, ry, sy) });
+    const tubeOf = (pts, r, lo, hi) => tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), 24, r, 8), () => C(lo).lerp(C(hi), .5));
+    if (i === 1) for (const [a, b, h, z] of [[-2.9, -.2, 1.5, -6], [.1, 2.9, 1.2, -5.8]]) { // axon arches wrapped in myelin
+      const c = new THREE.CatmullRomCurve3([[a, 0, z], [a + .3, h, z], [b - .3, h, z], [b, 0, z]].map(p => new V3(...p))); L.push({ geo: tint(new THREE.TubeGeometry(c, 40, .07, 8), () => C('#8a6cc4')) });
+      for (let k = 0; k < 7; k++) { const part = new THREE.CatmullRomCurve3([.03, .065, .1].map(d => c.getPoint(k / 7 + d))); L.push({ geo: tint(new THREE.TubeGeometry(part, 6, .17, 10), () => C('#f6ecd6')) }); }
+    }
+    if (i === 2) for (let k = 0; k < 13; k++) { const a = hash(k + 3) * 6.28, r = 1.14 + hash(k + 40) * .5; put(rockG, Math.cos(a) * 3.6 * r, -1, Math.sin(a) * 6 * r, 1 + hash(k) * 1.6, k, 1.4 + hash(k + 7) * 2.4); }
+    if (i === 2) for (const [x, z, s] of [[-2.2, -6, 2.2], [0, -6.3, 1.5], [2.3, -6, 2.6]]) put(rockG, x, .15, z, s, x, s * 1.6);
+    if (i === 3) for (let k = 0; k < 17; k++) { // corals
+      const back = k < 6, a = hash(k + 5) * 6.28, x = back ? -2.8 + k * 1.1 : Math.cos(a) * 4.1, z = back ? -5.9 - hash(k) * .5 : Math.sin(a) * 6.8, col = ['#e8785a', '#f0a090', '#d8628a', '#e9a24f'][k % 4], s = back ? 1.2 : .9;
+      for (let j = 0; j < 5; j++) { const w = (j - 2) * .16; put(tubeOf([[0, 0, 0], [w, .35, (j % 2) * .1], [w * 2.2, .75 + hash(k * 9 + j) * .35, (j % 3 - 1) * .16]], .055, col, '#fff0e4'), x, back ? .1 : -1.05, z, s, k); }
+    }
+    if (i === 4) for (const [x, z, s] of [[-2.7, -5.8, 2], [-1.4, -6.4, 2.6], [.3, -6, 1.5], [1.5, -6.3, 2.3], [2.7, -5.7, 1.7], [-4.2, 2, 1.6], [4.2, 0, 1.8]]) { const y = Math.abs(x) > 3.4 ? -1.05 : .1; put(quietStalk, x, y, z, s * 1.6); put(quietCap, x, y + .32 * s, z, s * 1.9); }
+    if (i === 5) { const d = solid(new THREE.SphereGeometry(1, 24, 12), '#e0a860', '#fbe3b0'); for (const [x, z, s, h] of [[-2, -6.2, 1.5, .8], [.6, -6.6, 1.7, 1.1], [2.6, -6, 1.1, .7], [-4.6, -2, 1.1, .5], [4.7, 2.5, 1.2, .5]]) put(d, x, Math.abs(x) > 3.4 ? -1.1 : 0, z, s, 0, h);
+      const c = solid(new THREE.CapsuleGeometry(.12, .7, 6, 10).translate(0, .45, 0), '#7d9a5c', '#b9cc8a'), arm = solid(new THREE.CapsuleGeometry(.075, .26, 6, 8).translate(0, .2, 0), '#7d9a5c', '#b9cc8a', .4); for (const [x, z, s] of [[-2.9, -5.1, 1.1], [-.6, -5.7, 1.3], [1.9, -5.4, 1]]) { put(c, x, .1, z, s); put(arm, x + .22 * s, .5 * s, z, s); put(arm, x - .2 * s, .36 * s, z, s); } }
+    if (i === 6) { const cone = solid(new THREE.ConeGeometry(.55, 1.2, 12, 3).translate(0, 1, 0), '#7f7f3e', '#c9c486', 1.6), stem = solid(new THREE.CylinderGeometry(.07, .1, .6, 7).translate(0, .2, 0), '#6d4a34', '#a97864'); for (const [x, z, s] of [[-3, -5.5, 1], [-1.9, -6.2, 1.4], [-.4, -6.4, 1.1], [.9, -6.2, 1.5], [2, -6.4, 1], [3, -5.6, 1.2]]) { put(cone, x, .1, z, s); put(stem, x, .1, z, s); put(cone, x, .1 + .55 * s, z, s * .72); } }
+    if (i === 7) { // lighthouse, a jetty and little boats
+      put(solid(new THREE.CylinderGeometry(.24, .4, 1.9, 16, 5).translate(0, .95, 0), '#e8ded0', '#ffffff', 1.9), 2.75, .1, -5.1, .8); for (const y of [.45, 1.1]) put(solid(new THREE.CylinderGeometry(.345 - y * .06, .37 - y * .06, .28, 16), '#cf6a5a', '#cf6a5a'), 2.75, .1 + y * .8, -5.1, .8); put(solid(new THREE.ConeGeometry(.34, .36, 16), '#b85a4c', '#e08a78', .2), 2.75, 2.02, -5.1, .8);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .28, 12), new THREE.MeshBasicMaterial({ color: '#f3c25c' })); lamp.position.set(2.75, 1.73, -5.1); lamp.scale.setScalar(.8); g.add(lamp);
+      const hull = solid(new THREE.SphereGeometry(.5, 16, 8, 0, 7, Math.PI / 2, Math.PI / 2).scale(1, .5, .45).translate(0, .25, 0), '#8a6a58', '#c9a88c', .3), mast = solid(new THREE.CylinderGeometry(.02, .02, 1, 5).translate(0, .7, 0), '#6d4a34', '#6d4a34'), sail = solid(new THREE.ConeGeometry(.32, .8, 3).scale(1, 1, .1).translate(.05, .85, 0), '#e6ddd0', '#ffffff'); for (const [x, z, r] of [[-4.6, 2.6, .5], [4.6, -2.6, -.4], [-1.9, -7.6, .2]]) for (const q of [hull, mast, sail]) put(q, x, -1.05, z, 1, r);
+      g.userData.fog = [0, 1, 2, 3, 4, 5].map(k => { const f = glow('#ffffff', 4.4, .5); f.material.rotation = k; f.position.set(0, 1.1, -5 + k * 2); g.add(f); return f; });
+    }
+    if (L.length) mesh(merge(L.map(({ geo, matrix }) => ({ geo, matrix }))), seaMat, g); return g;
+  }
+  function dress() {
+    if (themeG) scene.remove(themeG); themeG = themeNo ? themes[themeNo] ??= makeTheme(themeNo) : null; if (themeG) scene.add(themeG);
+    if (isle) { isle.userData.trees.forEach(t => { t.visible = !themeNo; }); isle.userData.house.visible = !themeNo; }
+  }
+  const setTheme = i => { themeNo = i; lastOrbs = ''; dress(); };
 
   // ---- neurons
   const spots = new THREE.InstancedMesh(tint(new THREE.SphereGeometry(.15, 18, 9, 0, 7, 0, 1.6).scale(1, .35, 1), () => C('#fffaf0')), new THREE.MeshLambertMaterial({ color: '#fffaf0' }), N), orbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.06, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
@@ -184,10 +227,14 @@ export function createScene(canvas) {
 
   // ---- roots
   const curves = {}, curve = k => curves[k] ??= (() => { const [a, b] = k.split('-').map(Number), p = at(a, .07), q = at(b, .07), d = q.clone().sub(p), s = new V3(-d.z, 0, d.x).normalize(), w = (hash(a * 31 + b) - .5) * .3; return new THREE.CatmullRomCurve3([p, p.clone().addScaledVector(d, .3).addScaledVector(s, w).setY(.12), p.clone().addScaledVector(d, .7).addScaledVector(s, -w * .8).setY(.11), q]); })();
-  const HUE = { daisy: '#b9a6e0', poppy: '#ee8a4a', bluebell: '#86a5e6', dandelion: '#ecc95e', rose: '#e46a85', lotus: '#eba3c6', starlily: '#7cc9bd' }, BUD = 1.5, HEART = 1.35, OLD = .85;
+  const HUE = { daisy: '#b9a6e0', poppy: '#ee8a4a', bluebell: '#86a5e6', dandelion: '#ecc95e', rose: '#e46a85', lotus: '#eba3c6', starlily: '#7cc9bd', iris: '#a48fdc', aster: '#8495d8', twin: '#eda3b6', hush: '#a9c4d4', dahlia: '#e06a94', plum: '#efb9c5', forget: '#86b2e6' }, BUD = 1.5, HEART = 1.35, OLD = .85;
   const RAD = [0, .034, .062, .098], tubes = {}, tube = (k, r) => tubes[k + r] ??= new THREE.TubeGeometry(curve(k), 16, r, 7);
   // Roots are ink; idle ones fade like old pencil. New ones are sage, and the aimed spark is a wet coral stroke.
   const rootMats = [1, 2, 3].flatMap(l => [0, 1].map(idle => new THREE.MeshLambertMaterial({ color: idle ? '#c9b8a2' : ['#97816c', '#7f6957', '#6a5547'][l - 1] })));
+  const restMat = new THREE.MeshLambertMaterial({ color: '#8fb2c4' }), sheathMat = new THREE.MeshLambertMaterial({ color: '#f6ecd6' }), sheaths = {};
+  /** Myelin: three pale wraps with gaps between them. */
+  const sheath = k => sheaths[k] ??= [.06, .38, .7].map(a => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .12, .24].map(d => curve(k).getPoint(a + d))), 8, .135, 9));
+  const arcDot = new THREE.SphereGeometry(.045, 8, 6), arcMat = new THREE.MeshBasicMaterial({ color: '#8a5fb0' }), arcG = new THREE.Group(); scene.add(arcG);
   const newMat = new THREE.MeshLambertMaterial({ color: '#86ab7c' });
   const flow = new THREE.ShaderMaterial({ uniforms: { t: time }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform float t;void main(){float d=fract(u.x*2.-t*1.4),k=smoothstep(.4,1.,d)*smoothstep(1.,.95,d);gl_FragColor=vec4(mix(vec3(.75,.12,.07),vec3(.95,.5,.22),k),1.);
       #include <colorspace_fragment>
@@ -196,7 +243,7 @@ export function createScene(canvas) {
   const budLeaf = petal({ len: .17, wid: .045, curl: -.6, colors: ['#1f6a52', '#5cc08a', '#c4f5b0'] });
 
   // ---- live things
-  const links = new Map(), buds = new Map(), stones = new Map(), dews = new Map(), grown = new Map(), hearts = new Map(), routeG = new THREE.Group(); scene.add(routeG);
+  const links = new Map(), buds = new Map(), stones = new Map(), dews = new Map(), grown = new Map(), hearts = new Map(), caps = new Map(), routeG = new THREE.Group(); scene.add(routeG);
   const anims = new Set();
   const anim = (dur, fn) => new Promise(ok => { const a = { t: 0, dur, fn, ok }; anims.add(a); fn(0); });
   const pop = (o, s = 1) => anim(.55, t => o.scale.setScalar(Math.max(.001, back(t) * s)));
@@ -219,13 +266,14 @@ export function createScene(canvas) {
     const inRoute = {}; S.path.forEach((n, i) => { if (i) inRoute[Math.min(S.path[i - 1], n) + '-' + Math.max(S.path[i - 1], n)] = S.path[i - 1] < n; });
     for (const [k, o] of links) if (!S.links[k]) { links.delete(k); scene.remove(o); }
     for (const k in S.links) {
-      const e = S.links[k], isNew = S.added.includes(k), sig = e.l + '|' + !!e.idle + isNew; let o = links.get(k);
+      const e = S.links[k], isNew = S.added.includes(k), rest = isTired(S, k), wrap = S.rule === 'myelin' && e.l === 3, sig = [e.l, !!e.idle, isNew, rest, wrap].join(); let o = links.get(k);
       if (o?.userData.sig === sig) continue;
-      const g = tube(k, RAD[e.l]), m = isNew ? newMat : rootMats[(e.l - 1) * 2 + (e.idle ? 1 : 0)];
+      const g = tube(k, RAD[e.l]), m = isNew ? newMat : rest ? restMat : rootMats[(e.l - 1) * 2 + (e.idle ? 1 : 0)];
       if (!o) { o = new THREE.Group(); o.userData.m = mesh(g, m, o); scene.add(o); links.set(k, o); if (isNew && !calm) { const own = o.userData.m.geometry = g.clone(), n = g.index.count; anim(.35, t => own.setDrawRange(0, Math.floor(n * ease(t) / 6) * 6)); burst(at(+k.split('-')[1], .1), '#86ab7c', 5, .8); } }
       else { o.userData.m.geometry = g; o.userData.m.material = m; }
       while (o.children.length > 1) o.remove(o.children[1]);
-      if (e.l > 1) for (let i = 0; i < (e.l - 1) * 2; i++) { const l = mesh(budLeaf, propMat, o, false), t = .25 + i * (.5 / Math.max(1, (e.l - 1) * 2 - 1)); l.position.copy(curve(k).getPoint(t)); l.position.y += RAD[e.l] * .5; l.rotation.set(-.5, i * 2.7 + hash(i + k.length), 0, 'YXZ'); }
+      if (wrap) for (const g of sheath(k)) mesh(g, sheathMat, o);
+      else if (e.l > 1) for (let i = 0; i < (e.l - 1) * 2; i++) { const l = mesh(budLeaf, propMat, o, false), t = .25 + i * (.5 / Math.max(1, (e.l - 1) * 2 - 1)); l.position.copy(curve(k).getPoint(t)); l.position.y += RAD[e.l] * .5; l.rotation.set(-.5, i * 2.7 + hash(i + k.length), 0, 'YXZ'); }
       o.userData.sig = sig;
     }
     routeG.clear(); for (const k in inRoute) routeG.add(new THREE.Mesh(tube(k, RAD[S.links[k].l] + .028), inRoute[k] ? flow : flowBack));
@@ -234,15 +282,19 @@ export function createScene(canvas) {
     keep(stones, new Set(S.stones), n => { const o = new THREE.Mesh(rockG, propMat); o.castShadow = o.receiveShadow = true; o.position.copy(at(n, .1)); o.rotation.y = n; if (!calm) pop(o, 1.25); o.scale.setScalar(1.25); return o; });
     keep(dews, new Set(S.dew), n => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(.13, 18, 12), new THREE.MeshPhongMaterial({ color: '#6fb3cf', emissive: '#1f4a5c', shininess: 90, specular: '#fff' })), glow('#8cc4da', .8, .55)); o.position.copy(at(n, .3)); return o; });
     keep(hearts, new Set(S.hearts), n => { const f = new Flower('heart'), o = f.root; f.setOpen(.85); f.head.add(Object.assign(glow('#f0a45a', 1.6, .6), {})); f.head.children.at(-1).position.y = .2; f.head.children.at(-1).material.depthTest = false; o.position.copy(at(n, .05)); o.userData.f = f; o.scale.setScalar(HEART); if (!calm) pop(o, HEART); return o; });
+    for (const b of S.buds) buds.get(b.id).visible = !hidden(S, b);
+    keep(caps, new Set(S.quiet || []), n => { const o = new THREE.Group(); mesh(quietStalk, seaMat, o); mesh(quietCap, seaMat, o).position.y = .19; o.position.copy(at(n, .02)); return o; });
+    for (const [n, o] of caps) { const up = quietAwake(S, n); o.scale.set(up ? 2.3 : 1.7, up ? 2.3 : .8, up ? 2.3 : 1.7); }
+    arcG.clear(); for (const b of S.buds) { const o = b.pair && S.buds.find(o => o.pair === b.pair && o.id > b.id); if (o) for (let i = 1; i < 14; i++) { const t = i / 14, d = new THREE.Mesh(arcDot, arcMat); d.position.copy(at(b.n, .5)).lerp(at(o.n, .5), t); d.position.y += Math.sin(t * Math.PI) * .7; arcG.add(d); } }
     const sel = ui.sel ?? (S.path.length > 1 ? S.path[S.path.length - 1] : null); ring.visible = sel != null && !ui.busy; if (sel != null) ring.position.copy(at(sel, .16)); ring.material.color.set(ui.sel == null ? '#d9573f' : '#5f8a5a');
-    const mark = JSON.stringify([S.big, S.path, S.stones, S.hearts, S.buds.map(b => b.n), S.dew, Object.keys(S.links)]);
+    const mark = JSON.stringify([S.big, S.path, S.stones, S.hearts, S.buds.map(b => hidden(S, b) ? -1 : b.n), S.dew, Object.keys(S.links)]);
     if (mark !== lastOrbs) { lastOrbs = mark; const joined = new Set(Object.keys(S.links).flatMap(k => k.split('-').map(Number)));
-      for (let n = 0; n < N; n++) { const live = inPlay(S, n), hide = !live || S.stones.includes(n) || S.hearts.includes(n), full = hide || S.buds.some(b => b.n === n) || S.dew.includes(n), p = at(n); spots.setMatrixAt(n, M(p.x, .01, p.z, hide ? .001 : 1)); orbs.setMatrixAt(n, M(p.x, .08, p.z, full || !joined.has(n) ? .001 : 1.1)); orbs.setColorAt(n, C(S.path.includes(n) ? '#d9573f' : INK)); }
+      for (let n = 0; n < N; n++) { const live = inPlay(S, n), hide = !live || S.stones.includes(n) || S.hearts.includes(n), full = hide || S.quiet?.includes(n) || S.buds.some(b => b.n === n && !hidden(S, b)) || S.dew.includes(n), p = at(n); spots.setMatrixAt(n, M(p.x, .01, p.z, hide ? .001 : 1)); orbs.setMatrixAt(n, M(p.x, .08, p.z, full || !joined.has(n) ? .001 : 1.1)); orbs.setColorAt(n, C(S.path.includes(n) ? '#d9573f' : INK)); }
       spots.instanceMatrix.needsUpdate = orbs.instanceMatrix.needsUpdate = orbs.instanceColor.needsUpdate = true; }
   }
 
   async function bloom(o, big) {
-    const { f, n, type } = o.userData, p = at(n, .06 + f.head.position.y * BUD); const col = HUE[type];
+    o.visible = true; arcG.clear(); const { f, n, type } = o.userData, p = at(n, .06 + f.head.position.y * BUD); const col = HUE[type];
     burst(p, col, 18 + big * 8, 2 + big * .3); if (type === 'dandelion') burst(p, '#d9b65a', 20, 1.4, .2);
     await anim(.6, t => { f.setOpen(.06 + .94 * Math.min(1.08, back(t))); o.scale.setScalar(BUD * (1 + Math.sin(t * Math.PI) * .3)); o.userData.glow.material.opacity = .6 + Math.sin(t * Math.PI) * .35; o.userData.glow.scale.setScalar(1.05 + ease(t) * .8); });
     await anim(.3, t => o.scale.setScalar(lerp(BUD, OLD, t)));
@@ -258,6 +310,7 @@ export function createScene(canvas) {
         await anim(calm ? .06 : .15, t => { orb.position.copy(c.getPoint(up ? t : 1 - t)); orb.position.y += .12; if (!calm && Math.random() < .7) burst(orb.position, '#e8784a', 1, .5, 1); });
         on('step', i);
         if (ev.dew.includes(b)) { const d = dews.get(b); if (d) { burst(at(b, .3), '#7fbfd8', 14); scene.remove(d); dews.delete(b); } on('dew'); }
+        if (ev.quiet?.includes(b)) { burst(at(b, .4), '#8fb8e0', 16, 1.2, .4); on('dew'); }
         const f = ev.blooms.find(x => x.n === b), h = ev.hits.find(x => x.n === b), o = byNode(b);
         if (f && o) { on('bloom', f); waits.push(bloom(o, f.mult)); await anim(.16, () => { }); }
         if (h && o) { on('hit', h); burst(at(b, .5), '#e46a85', 10); waits.push(anim(.4, t => o.userData.f.setOpen(.06 + .29 * ease(t)))); }
@@ -297,13 +350,14 @@ export function createScene(canvas) {
   function thingAt(x, y) {
     const b = canvas.getBoundingClientRect(); x -= b.left; y -= b.top; let best = null, bd = 30;
     const near = (o, h, info) => { const p = o.position.clone(); p.y += h; p.project(cam); const sx = (p.x + 1) / 2 * W0, sy = (1 - p.y) / 2 * H0, d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = { ...info, x: sx, y: sy }; } };
-    for (const [id, o] of buds) { const i = { kind: 'bud', id, n: o.userData.n, type: o.userData.type }; near(o, o.userData.f.head.position.y * BUD, i); near(o, 0, i); }
+    for (const [n, o] of caps) near(o, .4, { kind: 'quiet', n });
+    for (const [id, o] of buds) { if (!o.visible) continue; const i = { kind: 'bud', id, n: o.userData.n, type: o.userData.type }; near(o, o.userData.f.head.position.y * BUD, i); near(o, 0, i); }
     for (const [id, o] of grown) { const [n, type] = id.split(':'); near(o, .3, { kind: 'grown', n: +n, type }); }
     for (const [n, o] of dews) near(o, 0, { kind: 'dew', n }); for (const [n, o] of stones) near(o, .15, { kind: 'stone', n }); for (const [n, o] of hearts) near(o, .1, { kind: 'heart', n });
     return best;
   }
 
-  function setSeason(i, now) { season = i % 4; target = PALETTES[season]; if (now) for (const k in pal) pal[k].copy(target[k]); }
+  function setSeason(i, now) { season = i < 4 ? i : 0; target = PALETTES[i]; if (now) for (const k in pal) pal[k].copy(target[k]); }
   let last = 0, slow = 0, seen = 0, lite = null; const cbs = [];
   function tick(ms) {
     requestAnimationFrame(tick); if (document.hidden) { last = ms; return; }
@@ -316,6 +370,7 @@ export function createScene(canvas) {
     for (const [id, o] of buds) { o.userData.f.head.rotation.z = Math.sin(t * 1.4 + id) * .05; o.userData.f.head.rotation.x = .16 + Math.sin(t * 1.1 + id * 2) * .04; }
     for (const [, o] of hearts) { o.userData.f.setOpen(.82 + Math.sin(t * 2) * .1); o.userData.f.head.children.at(-1).scale.setScalar(1.6 + Math.sin(t * 2) * .07); }
     for (const [n, o] of dews) o.position.y = .3 + Math.sin(t * 2 + n) * .04;
+    themeG?.userData.fog?.forEach((f, k) => { f.position.x = Math.sin(t * .13 + k * 2.1) * 2.6; });
     ring.scale.setScalar(1 + Math.sin(t * 5) * .07);
     if (moth.visible) moth.children.forEach(g => g.userData.s && (g.rotation.z = g.userData.s * (.2 + Math.sin(t * 22) * .7)));
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { pp[i * 3 + 1] = -50; continue; } q.v.y -= q.g * dt; pp[i * 3] += q.v.x * dt; pp[i * 3 + 1] += q.v.y * dt; pp[i * 3 + 2] += q.v.z * dt; const k = Math.pow(1 - q.life / q.max, 3), a = pal.moss; pc[i * 3] = lerp(q.c.r, a.r, k); pc[i * 3 + 1] = lerp(q.c.g, a.g, k); pc[i * 3 + 2] = lerp(q.c.b, a.b, k); }
@@ -334,5 +389,5 @@ export function createScene(canvas) {
     r.dispose(); r.forceContextLoss(); return shots;
   }
   setBoard(false); resize(); requestAnimationFrame(ms => { last = ms; tick(ms); });
-  return { sync, fire, pick, thingAt, setBoard, onLite: f => { lite = f; }, project, budTop, setView, setSeason, resize, portraits, onFrame: f => cbs.push(f), celebrate: () => { for (let i = 0; i < 6; i++) setTimeout(() => burst(at(38 + Math.floor(Math.random() * 5) - 2, 1), ['#e46a85', '#ecc95e', '#7cc9bd', '#b9a6e0'][i % 4], 24, 2.6), i * 130); }, wake: () => { last = performance.now(); }, stats: () => renderer.info.render };
+  return { sync, fire, pick, thingAt, setBoard, setTheme, onLite: f => { lite = f; }, project, budTop, setView, setSeason, resize, portraits, onFrame: f => cbs.push(f), celebrate: () => { for (let i = 0; i < 6; i++) setTimeout(() => burst(at(38 + Math.floor(Math.random() * 5) - 2, 1), ['#e46a85', '#ecc95e', '#7cc9bd', '#b9a6e0'][i % 4], 24, 2.6), i * 130); }, wake: () => { last = performance.now(); }, stats: () => renderer.info.render };
 }

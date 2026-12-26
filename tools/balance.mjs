@@ -1,7 +1,7 @@
 // node tools/balance.mjs [games] : plays many runs with the bot, one worker per setup.
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
-import * as E from '../js/engine.js'; import { playTurn } from './bot.mjs'; import { FLOWERS } from '../js/data.js';
-const all = Object.keys(FLOWERS), G = +process.argv[2] || 40;
+import * as E from '../js/engine.js'; import { playTurn } from './bot.mjs'; import { COMMON } from '../js/data.js';
+const all = COMMON, G = +process.argv[2] || 40;
 const setups = [['new player', all.slice(0, 3), {}], ['all flowers', all, {}], ['all upgrades', all, { petals: 2, spark: 2, tools: 2, gift: 1, choice: 1 }]];
 if (isMainThread) {
   for (const s of setups) for (const part of [0, 1]) new Worker(new URL(import.meta.url), { workerData: { s, part, G } }).on('message', m => {

@@ -2,7 +2,7 @@
 import { UPGRADES, FLOWERS } from './data.js';
 import { migrate } from './engine.js';
 const PK = 'sg3-profile', RK = 'sg3-runs';
-const blank = () => ({ v: 1, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false });
+const blank = () => ({ v: 1, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false, p: 0, era: 0, isles: {} });
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const fix = p => { const b = blank(); return p && p.v === 1 ? { ...b, ...p, best: { ...b.best, ...p.best } } : b; };
@@ -12,13 +12,30 @@ const upgrade = r => Object.fromEntries(Object.entries(r || {}).filter(([, S]) =
 export let runs = upgrade(read(RK));
 export const spent = () => Object.entries(me.up).reduce((s, [id, n]) => s + (UPGRADES[id]?.cost.slice(0, n).reduce((a, b) => a + b, 0) || 0), 0);
 export const nectar = () => Math.max(0, me.earned - spent());
-export const unlocked = () => Object.keys(FLOWERS).filter(f => (me.stats.blooms || 0) >= FLOWERS[f].unlock);
+// Island flowers join once their island is won, or left behind by a prestige.
+export const unlocked = () => Object.keys(FLOWERS).filter(f => { const i = FLOWERS[f].isle; return i ? me.isles[i] || me.p > i : (me.stats.blooms || 0) >= FLOWERS[f].unlock; });
+
+/** Prestige: the greenhouse starts over, and the next island and perk open. A test one can be undone. */
+export function prestige(test) {
+  if (test && !me.before) me.before = JSON.parse(JSON.stringify({ earned: me.earned, up: me.up, p: me.p, isles: me.isles, done: me.done }));
+  if (!test) delete me.before;
+  me.p++; me.earned = 0; me.up = {}; dropRun('isle'); save();
+}
+export function undoTest() {
+  const b = me.before; if (!b) return;
+  me.done = me.done.filter(id => !isleGoal(id) || b.done.includes(id));
+  Object.assign(me, { earned: b.earned, up: b.up, p: b.p, isles: b.isles, era: me.era + 1 }); delete me.before; dropRun('isle'); save();
+}
+const isleGoal = id => /^i\d$/.test(id);
 
 // Progress only ever goes up, so two devices merge by keeping the higher number of each pair.
 const most = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Math.max(o[k] ?? -Infinity, b[k]); return o; };
-function merge(a, b) {
+export function merge(a, b) {
   const t = { ...a.best.trials }; for (const k in b.best.trials) t[k] = Math.min(t[k] ?? 99, b.best.trials[k]);
-  return { ...a, earned: Math.max(a.earned, b.earned), up: most(a.up, b.up), stats: most(a.stats, b.stats), seen: most(a.seen, b.seen), done: [...new Set([...a.done, ...b.done])], taught: a.taught || b.taught, best: { endless: Math.max(a.best.endless, b.best.endless), daily: most(a.best.daily, b.best.daily), trials: t } };
+  // A prestige or an undo lowers some numbers on purpose, so the save that is further along decides those.
+  const d = a.era - b.era || a.p - b.p, w = d < 0 ? b : a, isles = { ...w.isles };
+  if (a.era === b.era) for (const s of [a, b]) for (const k in s.isles) isles[k] = Math.min(isles[k] ?? 999, s.isles[k]);
+  return { ...a, era: w.era, p: w.p, isles, before: w.before, earned: d ? w.earned : Math.max(a.earned, b.earned), up: d ? w.up : most(a.up, b.up), stats: most(a.stats, b.stats), seen: most(a.seen, b.seen), done: [...new Set([...a.done, ...b.done])].filter(id => a.era === b.era || !isleGoal(id) || w.done.includes(id)), taught: a.taught || b.taught, best: { endless: Math.max(a.best.endless, b.best.endless), daily: most(a.best.daily, b.best.daily), trials: t } };
 }
 let doc = null, timer = 0, busy = false, again = false;
 async function push() { if (!doc) return; if (busy) { again = true; return; } busy = true; try { await doc.set(JSON.parse(JSON.stringify(me))); } catch { /* stays saved on this device */ } busy = false; if (again) { again = false; push(); } }
