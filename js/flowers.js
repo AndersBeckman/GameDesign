@@ -44,8 +44,8 @@ export function merge(list) { // [{geo, matrix}] -> one geometry
 }
 
 /** A petal reaching along +z from its base. curl bends it up (+) or down (-); cup folds the sides up. */
-function petal({ len, wid, fat = .6, tip = .8, curl = 0, cup = .3, notch = 0, colors }) {
-  const U = 6, V = 9, pos = [], col = [], idx = [], cs = colors.map(C), t = new THREE.Color();
+function petal({ len, wid, fat = .6, tip = .8, curl = 0, cup = .3, notch = 0, colors, U = 6, V = 9 }) {
+  const pos = [], col = [], idx = [], cs = colors.map(C), t = new THREE.Color();
   let y = 0, z = 0;
   for (let j = 0; j <= V; j++) {
     const v = j / V, a = curl * v * v;
@@ -83,7 +83,7 @@ const SPEC = {
   rose: { stem: .4, rings: [[5, { len: .36, wid: .2, fat: .66, tip: .55, curl: -.25, cup: .3, colors: ['#8e1244', '#ff4f7e', '#ff8fae'] }, .32, 1.2, 0], [5, { len: .32, wid: .185, fat: .66, tip: .55, curl: .1, cup: .5, colors: ['#8e1244', '#f7406f', '#ff7fa2'] }, .72, 1.3, .63], [4, { len: .29, wid: .16, fat: .66, tip: .55, curl: .25, cup: .7, colors: ['#7d0d3b', '#e83163', '#ff6c93'] }, 1.05, 1.42, .2], [3, { len: .26, wid: .12, fat: .66, tip: .55, curl: .5, cup: .9, colors: ['#6a0a32', '#d92556', '#ff5a85'] }, 1.28, 1.5, .8]], center: () => ball(.06, '#7d0d3b', '#d92556', 1.6) },
   lotus: { stem: .12, pad: true, rings: [[9, { len: .46, wid: .115, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#fff3c9', '#ffc7e6', '#ff8ecb'] }, .12, 1.25, 0], [8, { len: .4, wid: .105, fat: .72, tip: .8, curl: .5, cup: .5, colors: ['#fff3c9', '#ffd6ee', '#ff9fd3'] }, .5, 1.35, .35], [6, { len: .32, wid: .09, fat: .72, tip: .8, curl: .4, cup: .6, colors: ['#fff7d8', '#ffe4f4', '#ffb5de'] }, .9, 1.45, .1]], center: () => seeds(.075, 18, .017, '#e8a93a', '#fff0a0') },
   starlily: { stem: .5, rings: [[3, { len: .5, wid: .12, fat: .7, tip: .85, curl: -.95, cup: .3, colors: ['#fff6b8', '#5fe8d2', '#c8fff4', '#ffffff'] }, .52, 1.4, 0], [3, { len: .5, wid: .14, fat: .7, tip: .85, curl: -.85, cup: .3, colors: ['#fff6b8', '#4bd9c8', '#b5fff0', '#ffffff'] }, .4, 1.38, 1.05]], stamens: true, center: () => ball(.04, '#5fe8d2', '#fff6b8', 1.5) },
-  heart: { stem: .05, rings: [[8, { len: .5, wid: .13, fat: .7, tip: .8, curl: .7, cup: .4, colors: ['#b05a1a', '#ffb53d', '#ffe9a0'] }, .15, 1.2, 0], [7, { len: .4, wid: .12, fat: .7, tip: .8, curl: .7, cup: .5, colors: ['#c8701e', '#ffc650', '#fff2bd'] }, .6, 1.3, .4]], center: () => ball(.17, '#ffc13d', '#fffbe0') },
+  heart: { stem: .05, rings: [[8, { len: .5, wid: .13, fat: .7, tip: .8, curl: .7, cup: .4, colors: ['#6e3512', '#c97a24', '#f0b456'] }, .15, 1.2, 0], [7, { len: .4, wid: .12, fat: .7, tip: .8, curl: .7, cup: .5, colors: ['#7d4015', '#d68a2c', '#f5c26a'] }, .6, 1.3, .4]], center: () => ball(.15, '#c97a24', '#ffd88a') },
 };
 const LEAF = { fat: .7, tip: .8, cup: .35, colors: ['#1f6a52', '#3fa56f', '#93dc8f'] };
 const cache = {};

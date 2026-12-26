@@ -1,2 +1,2 @@
 { "name": "synapse-garden", "private": true, "type": "module",
-  "scripts": { "start": "python3 -m http.server 8080", "test": "node --test tools/*.test.mjs && printf '0\\n1\\n2\\n3\\n' | xargs -P 4 -I{} env CASE={} node --test tools/play.test.cjs", "balance": "node tools/balance.mjs" } }
+  "scripts": { "start": "python3 -m http.server 8080", "test": "node --test tools/*.test.mjs && printf '0\\n1\\n2\\n3\\n4\\n' | xargs -P 5 -I{} env CASE={} node --test tools/play.test.cjs", "balance": "node tools/balance.mjs" } }

@@ -1,5 +1,6 @@
 // Saves. Local storage always; the artifact's private per-player database too when it is available.
 import { UPGRADES, FLOWERS } from './data.js';
+import { migrate } from './engine.js';
 const PK = 'sg3-profile', RK = 'sg3-runs';
 const blank = () => ({ v: 1, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false });
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -7,7 +8,8 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const fix = p => { const b = blank(); return p && p.v === 1 ? { ...b, ...p, best: { ...b.best, ...p.best } } : b; };
 
 export let me = fix(read(PK));
-export let runs = read(RK) || {};
+const upgrade = r => Object.fromEntries(Object.entries(r || {}).filter(([, S]) => S).map(([m, S]) => [m, migrate(S)]));
+export let runs = upgrade(read(RK));
 export const spent = () => Object.entries(me.up).reduce((s, [id, n]) => s + (UPGRADES[id]?.cost.slice(0, n).reduce((a, b) => a + b, 0) || 0), 0);
 export const nectar = () => Math.max(0, me.earned - spent());
 export const unlocked = () => Object.keys(FLOWERS).filter(f => (me.stats.blooms || 0) >= FLOWERS[f].unlock);
@@ -23,7 +25,7 @@ async function push() { if (!doc) return; if (busy) { again = true; return; } bu
 export function save() { write(PK, me); clearTimeout(timer); timer = setTimeout(push, 2500); }
 export function saveRun(S) { runs[S.mode] = S.over ? undefined : S; write(RK, runs); }
 export function dropRun(mode) { delete runs[mode]; write(RK, runs); }
-export function restore(d) { if (d?.me) me = merge(fix(d.me), me); if (d?.runs) runs = d.runs; }
+export function restore(d) { if (d?.me) me = merge(fix(d.me), me); if (d?.runs) runs = upgrade(d.runs); }
 export async function connect(onMerged) {
   try {
     const c = window.claude; if (!c?.use) return;

@@ -18,7 +18,7 @@
 <div id="tags" aria-hidden="true"></div>
 
 <section id="home">
-  <h1>Synapse Garden</h1>
+  <h1>Synapse<br>Garden</h1>
   <div class="grow"></div>
   <div id="modes"></div>
   <nav>
@@ -27,20 +27,23 @@
 </section>
 
 <header id="hud">
-  <button id="menu" class="round" aria-label="Pause"></button>
-  <div id="score"><b></b><span></span></div>
-  <div id="petals" role="img"></div>
-  <div id="year"><i></i><span></span></div>
+  <button id="menu" class="round glass" aria-label="Pause"></button>
+  <div id="score" class="glass"><b></b><div><span></span><i role="img"><u></u></i></div></div>
+  <div id="petals" class="glass" role="img"></div>
 </header>
+
+<div id="tip" class="glass" role="status" hidden></div>
 
 <footer id="deck">
   <p id="msg" aria-live="polite"></p>
+  <div id="panel" class="glass">
   <div id="energy" role="img"></div>
   <div id="powers"></div>
   <div id="acts">
     <div id="tool" role="group" aria-label="Tool"><button id="grow"></button><button id="spark"></button></div>
     <button id="undo" class="round" aria-label="Undo root"></button>
     <button id="go"></button>
+  </div>
   </div>
 </footer>
 

@@ -15,6 +15,14 @@ const ICON = {
   house: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', flag: '<path d="M6 21V4c5-3 8 3 13 0v9c-5 3-8-3-13 0"/>', book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.400c-.8.4-1 .9-1 1.600M12 17v.1"/>',
   check: '<path d="m5 13 4 4L19 7"/>', lock: '<path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/>', petal: '<path class="f" d="M12 2c5 5 6 9 6 12a6 6 0 0 1-12 0c0-3 1-7 6-12z"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9zM17 9c1.500 2 1.500 4 0 6M19.500 6.500c3 3.500 3 7.500 0 11"/>',
 };
+// Pencil doodles for the title buttons.
+const DOODLE = {
+  endless: ['0 0 92 104', '<path d="M46 104c-2-16 2-26-1-40M45 65c0-2 1-4 1-6M44 88c-10-1-17-7-19-15 10 0 17 5 19 15zM46 92c8-3 15-10 16-18-9 1-15 8-16 18zM27 75l15 11M60 77 47 90"/><circle cx="46" cy="40" r="8"/><circle cx="45.500" cy="40.500" r="6.500"/><path d="M43 38h.1M47 41h.1M44 43h.1M49 38h.1M46 36h.1"/>' + Array.from({ length: 11 }, (_, i) => `<g transform="rotate(${i * 32.7} 46 40)"><path d="M43 31c-4-8-3-17 3-21 5 4 7 13 3 21M46 29c0-5 0-9 .5-13"/></g>`).join('')],
+  daily: ['0 0 46 46', '<circle cx="23" cy="23" r="9"/><path d="M15 20c4 3 12 3 16-1M16 26c4 2 10 2 14 0M23 4v6M23 36v6M4 23h6M36 23h6M9.500 9.500l4.500 4.500M32 32l4.500 4.500M36.500 9.500 32 14M14 32l-4.500 4.500M16 5l1.500 5M41 16l-5 1.500M30 41l-1.500-5"/>'],
+  trials: ['0 0 46 46', '<path d="M6 38c4-10 10-4 14-12s-2-12 6-15M26 11l3-7 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-4zM29 8l1 11M25 12l10 4"/><circle cx="6" cy="38" r="2.500"/><circle cx="19" cy="28" r="2.500"/><path d="M34 34l3 3M37 34l-3 3M10 24l2 2M12 24l-2 2"/>'],
+  zen: ['0 0 46 46', '<path d="M23 30c-9 0-15-4-17-9 6-1 10 1 13 4-2-6 0-12 4-17 4 5 6 11 4 17 3-3 7-5 13-4-2 5-8 9-17 9zM23 12v14M13 23l7 5M33 23l-7 5M3 35c6-3 11 3 18 0s13 3 22-1M10 41c6-2 10 2 15 0s8 1 12-1"/>'],
+};
+const doodle = m => `<svg class="doodle" viewBox="${DOODLE[m][0]}" aria-hidden="true">${DOODLE[m][1]}</svg>`;
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 let S = null, ui = { mode: 'grow', sel: null, busy: false, aim: false }, world, msg = '', sheetClose = null, toastT = 0;
 const me = () => store.me;
@@ -46,7 +54,7 @@ function begin(mode, trial = 0) {
 }
 function enter() {
   closeSheet(); Object.assign(ui, { mode: 'grow', sel: null, busy: false, aim: false });
-  document.body.classList.remove('title', 'busy'); world.setSeason(S.season, false); world.setView('play');
+  document.body.classList.remove('title', 'busy'); world.setBoard(!!S.big); world.setSeason(S.season, false); world.setView('play'); hideTip();
   msg = !me().taught ? 'Drag from the golden heart to grow roots toward the bud.' : S.mode === 'trials' ? `${TRIALS[S.trial].name}: open every bud. 3 stars in ${TRIALS[S.trial].par}.` : 'Grow roots toward the buds.';
   store.saveRun(S); draw(); layout(); if (S.offer) offer();
 }
@@ -54,7 +62,7 @@ function goHome() { closeSheet(); if (S) store.saveRun(S); S = null; document.bo
 
 async function end() {
   if (!S || ui.busy || S.offer || S.over) return;
-  unlock(); ui.busy = true; ui.sel = null; ui.aim = false; document.body.classList.add('busy');
+  unlock(); hideTip(); ui.busy = true; ui.sel = null; ui.aim = false; document.body.classList.add('busy');
   const run = S, before = { buds: run.buds }, ev = E.endTurn(run); shownBuds = before.buds;
   add('blooms', ev.blooms.length); add('dew', ev.dew.length); bump('combo', run.combo); if (run.mode === 'endless') bump('season', run.stage);
   for (const b of ev.blooms) me().seen[b.type] = (me().seen[b.type] || 0) + 1;
@@ -77,7 +85,8 @@ async function end() {
     : ev.hits.length ? 'The rose loosens. One more spark.' : ev.stone !== null ? 'A stone has surfaced.' : 'The garden rests.';
   if (ev.season !== null) { world.setSeason(ev.season); play.season(); world.celebrate(); }
   checkMilestones(); store.saveRun(run); draw();
-  if (run.over) setTimeout(() => S === run && finish(run), calm ? 0 : 500); else if (run.offer) setTimeout(() => S === run && offer(), calm ? 0 : 900);
+  if (run.over) setTimeout(() => S === run && finish(run), calm ? 0 : 500); else if (run.offer) setTimeout(() => S === run && offer(ev.grew), calm ? 0 : ev.grew ? 2000 : 900);
+  if (ev.grew) { msg = 'The garden is growing!'; draw(); }
 }
 function settle(run) {
   const b = me().best; run.record = false;
@@ -92,17 +101,19 @@ function draw() {
   if (!S) return;
   if (!ui.busy) world.sync(S, ui);
   const t = S.mode === 'trials', z = S.mode === 'zen';
-  $('score').innerHTML = t ? `<b>${S.turn}</b><span>turn, par ${TRIALS[S.trial].par}</span>` : `<b>${S.score}</b><span>${S.mode === 'daily' ? `turn ${Math.min(S.turn, E.DAILY_TURNS)} of ${E.DAILY_TURNS}` : `turn ${S.turn}`}</span>`;
+  const $s = q => $('score').querySelector(q); $s('b').textContent = t ? S.turn : S.score;
   $('petals').hidden = S.mode !== 'endless'; $('petals').innerHTML = Array.from({ length: S.lives }, (_, i) => icon('petal').replace('class="i"', `class="i ${i < S.lives - S.wilt ? '' : 'lost'}"`)).join('');
   $('petals').setAttribute('aria-label', `${Math.max(0, S.lives - S.wilt)} of ${S.lives} heart petals left`);
   const g = E.seasonGoal(S.stage), p = S.stage ? E.seasonGoal(S.stage - 1) : 0, tot = t ? TRIALS[S.trial].buds.length : 0;
-  $('year').firstElementChild.style.width = (t ? S.bloom / tot : Math.min(1, (S.bloom - p) / (g - p))) * 100 + '%';
-  $('year').lastElementChild.textContent = t ? `${S.bloom} of ${tot} open` : `${SEASONS[S.season]}: ${Math.max(0, g - S.bloom)} bloom${g - S.bloom === 1 ? '' : 's'} to ${SEASONS[(S.season + 1) % 4].toLowerCase()}`;
+  $s('u').style.width = (S.mode === 'daily' ? Math.min(1, S.turn / E.DAILY_TURNS) : t ? S.bloom / tot : Math.min(1, (S.bloom - p) / (g - p))) * 100 + '%';
+  const togo = Math.max(0, g - S.bloom);
+  $s('span').textContent = t ? `Turn (par ${TRIALS[S.trial].par})` : S.mode === 'daily' ? `Turn ${Math.min(S.turn, E.DAILY_TURNS)} of ${E.DAILY_TURNS}` : `${togo} to ${SEASONS[(S.season + 1) % 4].toLowerCase()}`;
+  $s('i').setAttribute('aria-label', t ? `${S.bloom} of ${tot} open` : `${SEASONS[S.season]}, ${togo} more bloom${togo === 1 ? '' : 's'} until the season turns`);
   $('msg').textContent = msg;
   const max = E.energyMax(S), left = Math.max(0, E.energyLeft(S, S.path)), top = Math.max(max, left);
   $('energy').innerHTML = icon('bolt') + Array.from({ length: top }, (_, i) => `<i class="${i < left ? 'on' : 'use'}"></i>`).join('') + `<b>${left}</b>`; $('energy').setAttribute('aria-label', `${left} energy left`);
   $('powers').hidden = t;
-  $('powers').innerHTML = Object.entries(POWERS).map(([id, w]) => `<button data-p="${id}" class="${ui.aim && id === 'water' ? 'on' : ''}" ${S.powers[id] ? '' : 'disabled'} aria-label="${w.name}: ${w.text} ${S.powers[id]} left">${icon(w.icon)}<span>${{ water: 'Water', sun: 'Sun', seeds: 'Seeds' }[id]}</span><b>${S.powers[id]}</b></button>`).join('');
+  $('powers').innerHTML = Object.entries(POWERS).map(([id, w]) => `<button data-p="${id}" class="${ui.aim === id || id === 'sun' && S.sunny ? 'on' : ''}" ${S.powers[id] && !(id === 'sun' && S.sunny) ? '' : 'disabled'} aria-label="${w.name}: ${w.text} ${S.powers[id]} left">${icon(w.icon)}<span>${{ water: 'Water', sun: 'Sun', seeds: 'Seeds' }[id]}</span><b>${S.powers[id]}</b></button>`).join('');
   const roots = E.rootLimit(S) - S.added.length;
   $('grow').innerHTML = icon('sprout') + ` Grow ${roots}`; $('spark').innerHTML = icon('bolt') + ' Spark';
   for (const m of ['grow', 'spark']) { $(m).classList.toggle('on', ui.mode === m); $(m).setAttribute('aria-pressed', ui.mode === m); }
@@ -122,7 +133,19 @@ function layout() { const h = $('hud').getBoundingClientRect(), d = $('deck').ge
 
 // ---------- touch: drag or tap, in either tool
 const say = (m, bad) => { msg = m; if (bad) play.no(); };
-const describe = b => { const f = FLOWERS[b.type]; return `${f.name}: ${f.text}`; };
+// The card above a flower: hover with a mouse, press and hold on a phone.
+let hold = 0, tipTimer = 0, tipKey = '';
+function hideTip(after = 0) { clearTimeout(tipTimer); if (after) tipTimer = setTimeout(hideTip, after); else { $('tip').hidden = true; tipKey = ''; } }
+function showTip(t) {
+  clearTimeout(tipTimer); if (!S || !t) return hideTip();
+  const b = t.kind === 'bud' && S.buds.find(b => b.id === t.id), f = FLOWERS[t.type]; if (t.kind === 'bud' && !b) return hideTip();
+  const plain = { dew: ['Dewdrop', `A spark that passes gains ${E.dewValue(S)} energy.`], stone: ['Stone', 'Roots can’t pass here.'], heart: ['Golden heart', 'Every spark starts here.'] }[t.kind];
+  const [name, text, note] = plain || [f.name, f.text, !b ? 'In bloom' : S.mode === 'zen' || S.mode === 'trials' ? (b.need > 1 ? 'Two sparks to go' : '') : `${b.t} turn${b.t === 1 ? '' : 's'} left${b.type === 'rose' && b.need < 2 ? ', one spark to go' : ''}`];
+  const k = [t.kind, t.n, note].join(), el = $('tip'); if (k !== tipKey) { tipKey = k; el.innerHTML = `<b>${name}</b>${text}${note ? `<em>${note}</em>` : ''}`; }
+  el.hidden = false; const w = el.offsetWidth, h = el.offsetHeight, up = t.y - h - 52 > 60;
+  el.style.transform = `translate(${Math.round(Math.min(innerWidth - w - 8, Math.max(8, t.x - w / 2)))}px,${Math.round(up ? t.y - h - 52 : t.y + 34)}px)`;
+}
+function hover(e) { if (e.pointerType !== 'mouse' || drag || !S || ui.busy || !$('sheet').hidden) return; const t = world.thingAt(e.clientX, e.clientY); $('world').style.cursor = t || world.pick(e.clientX, e.clientY) >= 0 ? 'pointer' : ''; if (t) showTip(t); else hideTip(); }
 function growTo(a, b) {
   const bad = E.grow(S, a, b); if (bad) return bad;
   play.grow(S.added.length); const left = E.rootLimit(S) - S.added.length;
@@ -141,13 +164,16 @@ function traceTo(n, tapped) {
 let drag = null;
 function down(e) {
   if (!S || ui.busy || S.over || S.offer || drag) return;
-  unlock(); const n = world.pick(e.clientX, e.clientY); if (n < 0) return;
-  drag = { id: e.pointerId, from: n, moved: false, prevSel: ui.sel }; try { $('world').setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+  unlock(); hideTip(); const n0 = world.pick(e.clientX, e.clientY), thing = world.thingAt(e.clientX, e.clientY), bud = thing?.kind === 'bud' ? thing.n : -1, n = n0 < 0 ? bud : n0;
+  if (n < 0) { if (thing) showTip(thing); return; }
+  if (thing) hold = setTimeout(() => { if (drag && !drag.moved) { drag.held = true; if (ui.mode === 'grow' && !ui.aim) { ui.sel = drag.prevSel; draw(); } showTip(thing); } }, 320);
+  drag = { bud, id: e.pointerId, from: n, moved: false, prevSel: ui.sel }; try { $('world').setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
   if (!ui.aim && ui.mode === 'grow') { ui.sel = n; draw(); }
 }
 function move(e) {
   if (!drag || e.pointerId !== drag.id || ui.aim || !S || ui.busy) return;
   const n = world.pick(e.clientX, e.clientY, .4); if (n < 0 || n === drag.from) return;
+  clearTimeout(hold); if (drag.held) { drag.held = false; hideTip(); } // a drag always wins over the info card
   if (ui.mode === 'grow') {
     if (E.dist(drag.from, n) !== 1) return;
     if (!S.links[E.key(drag.from, n)]) { const bad = growTo(drag.from, n); if (bad) { if (drag.bad !== n) say(bad, true); drag.bad = n; drag.moved = true; draw(); return; } }
@@ -157,14 +183,21 @@ function move(e) {
 }
 function up(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  const { from: n, moved, prevSel } = drag; drag = null; if (!S || ui.busy) return;
+  clearTimeout(hold); const { from, moved, prevSel, bud, held } = drag, n = bud < 0 || moved ? from : bud; drag = null; if (!S || ui.busy) return;
+  if (held) { hideTip(2200); return; }
   if (moved) { if (ui.mode === 'grow') ui.sel = null; draw(); store.saveRun(S); return; }
   const b = S.buds.find(b => b.n === n);
-  if (ui.aim) { ui.aim = false; if (b && E.usePower(S, 'water', n)) { play.dew(); msg = `${FLOWERS[b.type].name} will wait 2 turns longer.`; } else say('Tap a bud to water it.', true); }
+  if (ui.aim) {
+    const id = ui.aim; ui.aim = false;
+    if (!b) say('That needs a bud. Nothing was used.', true);
+    else if (!E.usePower(S, id, n)) say(id === 'seeds' ? 'Roots already lead there, or stones block the way.' : 'Nothing was used.', true);
+    else if (id === 'water') { play.dew(); msg = `${FLOWERS[b.type].name} will wait 3 turns longer.`; }
+    else { play.season(); ui.mode = 'spark'; ui.sel = null; const far = E.trace(S, n); msg = far ? 'Joined! It needs more energy: spark part of the way, or use Sun.' : 'Joined, and in reach. Fire!'; }
+  }
   else if (ui.mode === 'grow') {
     if (prevSel === n) ui.sel = null;
     else if (prevSel != null && E.dist(prevSel, n) === 1 && !S.links[E.key(prevSel, n)]) { const bad = growTo(prevSel, n); if (bad) say(bad, true); else if (ui.mode === 'grow') ui.sel = n; }
-    else { play.tap(); if (b) msg = describe(b); else if (S.dew.includes(n)) msg = `Dewdrop: a spark that passes gets +${E.dewValue(S)} energy.`; else if (S.stones.includes(n)) { msg = 'Stone: roots can’t pass here.'; ui.sel = null; } else msg = 'Tap or drag to a neighbor to grow a root.'; }
+    else { play.tap(); if (b) { ui.sel = n; msg = 'Drag from here, or tap a neighbor, to grow a root.'; const th = world.thingAt(e.clientX, e.clientY); if (th?.kind === 'bud') { showTip(th); hideTip(2600); } } else if (S.dew.includes(n)) msg = `Dewdrop: a spark that passes gets +${E.dewValue(S)} energy.`; else if (S.stones.includes(n)) { msg = 'Stone: roots can’t pass here.'; ui.sel = null; } else msg = 'Tap or drag to a neighbor to grow a root.'; }
   } else traceTo(n, true);
   draw(); store.saveRun(S);
 }
@@ -179,9 +212,9 @@ function openSheet(title, body, { foot = [], close = true, onBody } = {}) {
 function closeSheet() { $('veil').hidden = $('sheet').hidden = true; sheetClose = null; }
 const rowHtml = ({ pic, name, text, side = '', cls = '', tag = 'div', attr = '', extra = '' }) => `<${tag} class="row ${cls}" ${attr}><span class="pic">${pic}</span><span><b>${name}</b><small>${text}</small>${extra}</span><span class="side">${side}</span></${tag}>`;
 
-function offer() {
+function offer(grew) {
   if (!S?.offer) return;
-  openSheet(S.turn === 1 ? 'Head start' : `${SEASONS[S.season]} arrives`, `<p>Choose a boon to keep for this garden.${S.turn > 1 ? ' Every power also gains a charge.' : ''}</p><div class="rows">` + S.offer.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] ? `Level ${S.boons[id] + 1}` : '', tag: 'button', attr: `data-b="${id}"` })).join('') + '</div>',
+  openSheet(S.turn === 1 ? 'Head start' : `${SEASONS[S.season]} arrives`, `<p>Choose a boon to keep for this garden.${S.turn > 1 ? ' Every power also gains a charge.' : ''}${grew ? ' The garden has grown, and new spots woke up around the edge.' : ''}</p><div class="rows">` + S.offer.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] ? `Level ${S.boons[id] + 1}` : '', tag: 'button', attr: `data-b="${id}"` })).join('') + '</div>',
     { close: false, onBody: e => { const b = e.target.closest('[data-b]'); if (!b) return; unlock(); play.bloom(1); E.takeBoon(S, b.dataset.b); msg = BOONS[b.dataset.b].name + ': ' + BOONS[b.dataset.b].text; closeSheet(); store.saveRun(S); draw(); } });
 }
 function finish(run) {
@@ -212,9 +245,10 @@ function help() {
   openSheet('How to play', `<div class="how"><h3>Grow</h3><p>Drag from light to light to grow roots, starting at the golden heart. You get 2 new roots a turn. Diagonals count, but roots can’t cross each other or pass stones.</p>
     <h3>Spark</h3><p>Tap a bud, or any joined light, to aim the spark there, then press Fire. You get one spark a turn, with 8 energy. A thin root costs 3, a medium one 2, a thick one 1.</p>
     <h3>Tend</h3><p>Every root a spark crosses gets thicker. A root left idle for 2 turns gets thinner, and thin ones disappear.</p>
-    <h3>Buds</h3><p>The number is the turns a bud has left. When it runs out the bud wilts and the heart loses a petal. Open several flowers with one spark and the second counts double, the third triple. Tap a bud in Grow to see what it does.</p>
+    <h3>Buds</h3><p>Press and hold any flower to see its name and what it does. The number is the turns a bud has left. When it runs out the bud wilts and the heart loses a petal. Open several flowers with one spark and the second counts double, the third triple.</p>
     <h3>Dew</h3><p>A spark that passes a dewdrop gains 2 energy on the way.</p>
-    <h3>Seasons</h3><p>As flowers open the season turns. You pick a boon and gain powers, but more buds and stones appear.</p></div>`, { foot: [['Got it', closeSheet, true]] });
+    <h3>Powers</h3><p>Water gives one bud 3 more turns. Sun makes every root cost 1 energy for a turn. Seeds sends roots all the way to a bud you tap. You gain one of each when the season turns, up to 5.</p>
+    <h3>Seasons</h3><p>As flowers open the season turns. The garden grows after the first one. You pick a boon and gain powers, but more buds and stones appear.</p></div>`, { foot: [['Got it', closeSheet, true]] });
 }
 function trials() {
   openSheet('Trials', `<p>${MODES.trials.text} Nothing wilts here.</p><div class="cells">` + TRIALS.map((t, i) => { const b = me().best.trials[i], s = b ? E.trialStars(i, b) : 0; return `<button data-t="${i}" aria-label="${t.name}, ${s} of 3 stars">${t.name}<span class="stars">${[1, 2, 3].map(k => `<span class="${k <= s ? '' : 'off'}">${icon('star')}</span>`).join('')}</span></button>`; }).join('') + '</div>',
@@ -233,8 +267,8 @@ function pause() {
 function home() {
   const r = store.runs, today = E.dayKey(new Date()), d = me().best.daily[today]; if (r.daily && r.daily.day !== today) store.dropRun('daily');
   const stars = me().stats.stars || 0;
-  $('modes').innerHTML = `<button class="main" data-m="endless">${r.endless ? 'Continue' : 'Play'} Four Seasons<small>${r.endless ? `${SEASONS[r.endless.season]}, turn ${r.endless.turn}, ${r.endless.score} points` : me().best.endless ? `Best ${me().best.endless} points` : 'Grow, spark, bloom'}</small></button>
-    <button data-m="daily">Daily<small>${r.daily ? `Turn ${r.daily.turn} of ${E.DAILY_TURNS}` : d !== undefined ? `Best ${d}` : 'New today'}</small></button><button data-m="trials">Trials<small>${stars} of 36 stars</small></button><button data-m="zen">Stillwater<small>${r.zen ? `${r.zen.bloom} blooms` : 'No wilting'}</small></button>`;
+  $('modes').innerHTML = `<button class="main" data-m="endless">${doodle('endless')}Four Seasons<small>${r.endless ? `Continue: ${SEASONS[r.endless.season].toLowerCase()}, turn ${r.endless.turn}, ${r.endless.score} points` : me().best.endless ? `Best ${me().best.endless} points` : 'Grow, spark, bloom'}</small></button>
+    <button data-m="daily">${doodle('daily')}Daily<small>${r.daily ? `Turn ${r.daily.turn} of ${E.DAILY_TURNS}` : d !== undefined ? `Best ${d}` : 'New today'}</small></button><button data-m="trials">${doodle('trials')}Trials<small>${stars} of 36 stars</small></button><button data-m="zen">${doodle('zen')}Stillwater<small>${r.zen ? `${r.zen.bloom} blooms` : 'No wilting'}</small></button>`;
   const can = Object.entries(UPGRADES).some(([id, u]) => u.cost[me().up[id] || 0] <= store.nectar());
   $('openShed').innerHTML = icon('house') + 'Greenhouse'; $('openShed').classList.toggle('dot', can); $('openGoals').innerHTML = icon('flag') + 'Milestones'; $('openBook').innerHTML = icon('book') + 'Flowers'; $('openHelp').innerHTML = icon('help') + 'Rules';
 }
@@ -249,11 +283,11 @@ function boot(d) {
   $('menu').onclick = pause; $('go').onclick = end; $('veil').onclick = () => sheetClose && closeSheet();
   for (const m of ['grow', 'spark']) $(m).onclick = () => { if (!S) return; unlock(); play.tap(); ui.mode = m; ui.sel = null; ui.aim = false; msg = m === 'grow' ? 'Drag between lights to grow roots.' : 'Tap where the spark should go.'; draw(); };
   $('undo').onclick = () => { if (!S || ui.busy) return; if (S.path.length > 1) S.path = [S.path[0]]; else E.ungrow(S); ui.sel = null; play.tap(); msg = 'Undone.'; draw(); store.saveRun(S); };
-  $('powers').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled || ui.busy) return; unlock(); const id = b.dataset.p; if (id === 'water') { ui.aim = !ui.aim; msg = ui.aim ? 'Tap the bud to water.' : 'Put the can away.'; } else { E.usePower(S, id); play.bloom(0); ui.mode = id === 'seeds' ? 'grow' : 'spark'; msg = POWERS[id].text; } draw(); store.saveRun(S); };
-  const c = $('world'); c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { drag = null; ui.sel = null; draw(); });
+  $('powers').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled || ui.busy) return; unlock(); const id = b.dataset.p; if (id !== 'sun') { ui.aim = ui.aim === id ? false : id; msg = ui.aim ? (id === 'water' ? 'Tap a bud to give it 3 more turns.' : 'Tap a bud and roots will race to it.') : 'Saved for later.'; } else { E.usePower(S, id); play.bloom(0); ui.mode = 'spark'; msg = 'Every root costs 1 this turn. Aim far!'; } draw(); store.saveRun(S); };
+  const c = $('world'); c.addEventListener('pointerdown', down); c.addEventListener('pointermove', e => { move(e); hover(e); }); c.addEventListener('pointerleave', () => hideTip()); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { clearTimeout(hold); drag = null; ui.sel = null; draw(); });
   c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (S) store.saveRun(S); }); c.addEventListener('webglcontextrestored', () => location.reload());
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('sheet').hidden) sheetClose && closeSheet(); else pause(); } });
-  new ResizeObserver(() => { if (world) S ? layout() : world.resize(); }).observe(c); world.onFrame(placeTags);
+  new ResizeObserver(() => { if (world) S ? layout() : world.resize(); }).observe(c); world.onFrame(placeTags); world.onLite(() => document.body.classList.add('lite'));
   home(); checkMilestones(); store.connect(() => { setSound(me().sound); checkMilestones(); if (!S) home(); });
   if (d?.playing && store.runs[d.playing]) { S = store.runs[d.playing]; enter(); }
   window.__garden = { get S() { return S; }, ui, world, draw }; // handy in the console and used by tools/shots.cjs

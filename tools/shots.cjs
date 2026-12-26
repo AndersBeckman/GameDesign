@@ -8,8 +8,9 @@ const shots = {
   title: async () => { }, start: async p => { await p.click('[data-m=endless]'); await p.waitForTimeout(2500); },
   spring: seeded(4, 0), summer: seeded(11, 1), autumn: seeded(20, 2), winter: seeded(31, 3),
   aim: async p => { await seeded(9, 0)(p); await p.evaluate(async () => { const G = window.__garden, { trace } = await import('/js/engine.js'); for (const b of G.S.buds) if (!trace(G.S, b.n)) break; if (G.S.path.length < 2) trace(G.S, +Object.keys(G.S.links)[0].split('-')[0]); G.ui.mode = 'spark'; G.draw(); console.log(JSON.stringify(G.world.stats())); }); },
+  tip: async p => { await seeded(4, 0)(p); const [x, y] = await p.evaluate(() => { const G = window.__garden; return G.world.project(G.S.buds[0].n, .5); }); await p.mouse.move(x, y); await p.waitForTimeout(400); },
   book: async p => { await p.click('#openBook'); await p.waitForTimeout(1200); }, shed: async p => { await p.click('#openShed'); }, goals: async p => { await p.click('#openGoals'); }, trials: async p => { await p.click('[data-m=trials]'); },
-  offer: async p => { await p.click('[data-m=endless]'); await p.evaluate(() => { const G = window.__garden; G.S.bloom = 4; G.S.offer = null; const b = G.S.buds[0]; const n = b.n; G.S.path = [22]; b.n = 17; G.S.links['17-22'] = { l: 3, idle: 0 }; G.S.path = [22, 17]; G.draw(); }); await p.click('#go'); await p.waitForSelector('[data-b]', { timeout: 60000 }); await p.waitForTimeout(800); },
+  offer: async p => { await p.click('[data-m=endless]'); await p.evaluate(() => { const G = window.__garden; G.S.bloom = 4; G.S.offer = null; const b = G.S.buds[0]; b.n = 31; G.S.links['31-38'] = { l: 3, idle: 0 }; G.S.path = [38, 31]; G.draw(); }); await p.click('#go'); await p.waitForSelector('[data-b]', { timeout: 60000 }); await p.waitForTimeout(800); },
 };
 (async () => {
   await new Promise(k => srv.listen(0, k)); const url = `http://localhost:${srv.address().port}/`; const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -17,7 +18,7 @@ const shots = {
     const c = await b.newContext({ viewport: { width: +process.env.VW || 390, height: +process.env.VH || 844 }, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true }), p = await c.newPage(); p.setDefaultTimeout(60000);
     p.on('pageerror', e => console.log(n, 'PAGEERROR', e.message)); p.on('console', m => (m.type() === 'error' || m.text()[0] === '{') && console.log(n, 'console', m.text().slice(0, 600)));
     await p.goto(url); await p.waitForTimeout(1800); try { await shots[n](p); await p.waitForTimeout(500); } catch (e) { console.log(n, 'FAILED', e.message.slice(0, 300)); }
-    await p.screenshot({ path: path.join(out, n + '.png') }); await c.close();
+    if (!p.isClosed()) await p.screenshot({ path: path.join(out, n + '.png') }); await c.close();
   }
   await b.close(); srv.close();
 })();

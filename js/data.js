@@ -26,9 +26,9 @@ export const BOONS = {
 };
 
 export const POWERS = {
-  water: { name: 'Watering can', icon: 'can',    text: 'Tap a bud to give it +2 turns.' },
-  sun:   { name: 'Sunbeam',      icon: 'sun',    text: '+4 energy this turn.' },
-  seeds: { name: 'Seed packet',  icon: 'sprout', text: '+2 roots this turn.' },
+  water: { name: 'Watering can', icon: 'can',    text: 'Tap a bud to give it 3 more turns.' },
+  sun:   { name: 'Sunbeam',      icon: 'sun',    text: 'Every root costs just 1 energy this turn, so one spark can reach far.' },
+  seeds: { name: 'Seed packet',  icon: 'sprout', text: 'Tap a bud. Medium roots race all the way to it, however far.' },
 };
 
 // Bought with nectar in the greenhouse. Permanent; switched off in Daily and Trials so scores stay fair.
@@ -61,7 +61,7 @@ export const MILESTONES = [
 ];
 
 export const MODES = {
-  endless: { name: 'Four Seasons', text: 'Every few blooms the season turns and you choose a boon. How long can you last?' },
+  endless: { name: 'Four Seasons', text: 'The garden grows with every season, and so does the challenge.' },
   daily:   { name: 'Daily Garden', text: 'The same garden for everyone today. 20 turns, best score counts.' },
   trials:  { name: 'Trials',       text: 'Twelve hand-sized puzzles. Open every bud in as few turns as you can.' },
   zen:     { name: 'Stillwater',   text: 'Nothing wilts and nothing ends. Just grow.' },
@@ -69,11 +69,12 @@ export const MODES = {
 
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-// Rows of the 5x7 board. H heart, # stone, * dew, letters are buds. `par` is checked by tools/trials.test.mjs.
+// Rows of the small 5x7 board. H heart, # stone, * dew, letters are buds. `par` is checked by tools/trials.test.mjs.
 const K = { d: 'daisy', p: 'poppy', b: 'bluebell', w: 'dandelion', r: 'rose', l: 'lotus', s: 'starlily' };
 const T = (name, par, rows) => {
-  const t = { name, par, buds: [], stones: [], dew: [], heart: 22 };
-  rows.split(' ').join('').split('').forEach((c, n) => {
+  const t = { name, par, buds: [], stones: [], dew: [], heart: 38 };
+  rows.split(' ').join('').split('').forEach((c, i) => {
+    const n = (Math.floor(i / 5) + 1) * 7 + i % 5 + 1; // trials sit on the inner 5x7 of the 7x9 grid
     if (c === 'H') t.heart = n; else if (c === '#') t.stones.push(n); else if (c === '*') t.dew.push(n);
     else if (K[c]) t.buds.push({ n, type: K[c] });
   });

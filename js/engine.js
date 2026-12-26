@@ -1,12 +1,24 @@
 // Pure game rules: no drawing, no storage, no clock. The whole run is the plain JSON object `S`.
 import { FLOWERS, BOONS, TRIALS } from './data.js';
 
-export const W = 5, H = 7, N = W * H;
+// The grid is 7x9. A garden starts on the inner 5x7 and opens the outer ring when S.big is set.
+export const W = 7, H = 9, N = W * H, HEART = 38;
 export const col = n => n % W, row = n => Math.floor(n / W);
 export const dist = (a, b) => Math.max(Math.abs(col(a) - col(b)), Math.abs(row(a) - row(b)));
 export const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
 export const DAILY_TURNS = 20;
 const ALL = [...Array(N).keys()];
+const inner = n => col(n) > 0 && col(n) < W - 1 && row(n) > 0 && row(n) < H - 1;
+export const inPlay = (S, n) => S.big || inner(n);
+/** Index on the old 5x7 grid -> index on this one. */
+export const from5 = n => (Math.floor(n / 5) + 1) * W + n % 5 + 1;
+/** Bring a run saved by the first version onto the new grid. */
+export function migrate(S) {
+  if (!S || S.v !== 1) return S;
+  const k5 = k => key(...k.split('-').map(n => from5(+n))), on = a => a.map(o => ({ ...o, n: from5(o.n) }));
+  return { ...S, v: 2, big: false, sunny: false, hearts: S.hearts.map(from5), stones: S.stones.map(from5), dew: S.dew.map(from5), path: S.path.map(from5), added: S.added.map(k5),
+    buds: on(S.buds), grown: on(S.grown), links: Object.fromEntries(Object.entries(S.links).map(([k, l]) => [k5(k), l])) };
+}
 
 function rnd(S) { // mulberry32, state kept in S so runs can be saved and dailies repeat exactly
   let t = S.rng = (S.rng + 0x6D2B79F5) | 0;
@@ -20,8 +32,8 @@ export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'
   const up = mode === 'endless' || mode === 'zen' ? upgrades : {}, u = id => up[id] || 0;
   const tools = mode === 'trials' ? 0 : 1 + u('tools');
   const S = {
-    v: 1, mode, trial, rng: seed | 0, flowers, choices: 3 + u('choice'),
-    hearts: [22], links: {}, buds: [], stones: [], dew: [], grown: [],
+    v: 2, big: mode === 'daily', sunny: false, mode, trial, rng: seed | 0, flowers, choices: 3 + u('choice'),
+    hearts: [HEART], links: {}, buds: [], stones: [], dew: [], grown: [],
     bloom: 0, score: 0, wilt: 0, lives: 3 + u('petals'), turn: 1, season: 0, stage: 0,
     baseEnergy: 8 + u('spark'), bonusEnergy: 0, nextEnergy: 0, bonusRoots: 0, nextRoots: 0,
     powers: { water: tools, sun: tools, seeds: tools }, boons: {}, offer: null,
@@ -40,9 +52,9 @@ export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'
 }
 
 function makeBud(S, n, type) {
-  const far = Math.min(...S.hearts.map(h => dist(h, n))) >= 3 ? 1 : 0;
+  const d = Math.min(...S.hearts.map(h => dist(h, n))), far = d >= 5 ? 2 : d >= 3 ? 1 : 0;
   // From the second year on, buds grow less patient.
-  const t = Math.max(2, 3 + far + FLOWERS[type].turns + boon(S, 'patience') - (S.mode === 'endless' && S.stage >= 7 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 11 ? 1 : 0));
+  const t = Math.max(2, 3 + far + FLOWERS[type].turns + boon(S, 'patience') - (S.mode === 'endless' && S.stage >= 5 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 8 ? 1 : 0));
   return { id: S.nid++, n, type, t, need: type === 'rose' ? 2 : 1 };
 }
 
@@ -50,7 +62,7 @@ export const rootLimit = S => 2 + boon(S, 'thumb') + S.bonusRoots;
 export const energyMax = S => S.baseEnergy + boon(S, 'bright') + S.bonusEnergy;
 export const dewValue = S => boon(S, 'dew') ? 3 : 2;
 export const idleLimit = S => 2 + boon(S, 'deep');
-export const linkCost = l => 4 - l.l;
+export const linkCost = (l, S) => S.sunny ? 1 : 4 - l.l;
 export const seasonGoal = stage => [5, 12, 21, 32, 45, 60][stage] ?? 60 + (stage - 5) * 18;
 const newLevel = S => boon(S, 'fertile') ? 2 : 1;
 
@@ -62,6 +74,7 @@ function crosses(S, a, b) {
 /** Why a root cannot be grown between a and b, or '' when it can. */
 export function growProblem(S, a, b) {
   if (dist(a, b) !== 1) return 'Roots only reach neighbors.';
+  if (!inPlay(S, a) || !inPlay(S, b)) return 'That part of the garden is still asleep.';
   if (S.links[key(a, b)]) return 'Already joined.';
   if (S.stones.includes(a) || S.stones.includes(b)) return 'Roots can’t grow through stone.';
   if (crosses(S, a, b)) return 'Roots can’t cross.';
@@ -91,7 +104,7 @@ export function energyLeft(S, path) {
   let e = energyMax(S);
   for (let i = 1; i < path.length; i++) {
     const l = S.links[key(path[i - 1], path[i])];
-    if (!l || (e -= linkCost(l)) < 0) return -1;
+    if (!l || (e -= linkCost(l, S)) < 0) return -1;
     if (S.dew.includes(path[i])) e += dewValue(S);
   }
   return e;
@@ -106,17 +119,24 @@ export function neighbors(S, n) {
   return out;
 }
 
-/** Best route that extends `from` to `target`: the one that arrives with the most energy. */
+/** Best route that extends `from` to `target`: the one that arrives with the most energy (dew aside). */
 export function routeTo(S, from, target) {
-  let best = null, bestE = -1;
-  const walk = p => {
-    const e = energyLeft(S, p), last = p[p.length - 1];
-    if (e < 0) return;
-    if (last === target) { if (e > bestE) { bestE = e; best = [...p]; } return; }
-    for (const n of neighbors(S, last)) if (!p.includes(n)) { p.push(n); walk(p); p.pop(); }
-  };
-  walk([...from]);
-  return best;
+  // Best-first search. A place is only revisited when a different set of dewdrops was drunk on the way.
+  const open = [{ p: [...from], e: energyLeft(S, from) }], seen = new Set();
+  if (open[0].e < 0) return null;
+  while (open.length) {
+    let i = 0; for (let j = 1; j < open.length; j++) if (open[j].e > open[i].e) i = j;
+    const { p, e } = open.splice(i, 1)[0], last = p[p.length - 1];
+    if (last === target) return p;
+    const id = last + ':' + S.dew.filter(d => p.includes(d));
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const n of neighbors(S, last)) {
+      const left = e - linkCost(S.links[key(last, n)], S);
+      if (left >= 0 && !p.includes(n)) open.push({ p: [...p, n], e: left + (S.dew.includes(n) ? dewValue(S) : 0) });
+    }
+  }
+  return null;
 }
 
 /** Tap in spark mode. Extends, trims or re-aims the route. Returns a problem or ''. */
@@ -143,23 +163,35 @@ export function usePower(S, id, n) {
   if (id === 'water') {
     const b = S.buds.find(b => b.n === n);
     if (!b) return false;
-    b.t += 2;
-  } else if (id === 'sun') S.bonusEnergy += 4;
-  else S.bonusRoots += 2;
+    b.t += 3;
+  } else if (id === 'sun') { if (S.sunny) return false; S.sunny = true; }
+  else if (!raceRoots(S, n)) return false;
   S.powers[id]--;
   return true;
 }
 
+/** Seed packet: roots run all the way from the heart's network to a bud, however far. */
+function raceRoots(S, n) {
+  if (!S.buds.some(b => b.n === n) || connected(S, n)) return false;
+  const from = {}, q = [], limit = S.added; S.added = []; // the packet ignores this turn's root limit
+  for (const m of ALL) if (connected(S, m)) { from[m] = m; q.push(m); }
+  for (let i = 0; i < q.length && !(n in from); i++) for (const m of ALL) if (!(m in from) && dist(q[i], m) === 1 && !growProblem(S, q[i], m)) { from[m] = q[i]; q.push(m); }
+  S.added = limit;
+  if (!(n in from)) return false;
+  for (let m = n; from[m] !== m; m = from[m]) S.links[key(m, from[m])] = { l: 2, idle: 0 };
+  return true;
+}
+
 function free(S) {
-  return ALL.filter(n => !S.hearts.includes(n) && !S.stones.includes(n) && !S.dew.includes(n) && !S.buds.some(b => b.n === n));
+  return ALL.filter(n => inPlay(S, n) && !S.hearts.includes(n) && !S.stones.includes(n) && !S.dew.includes(n) && !S.buds.some(b => b.n === n));
 }
 function budTarget(S) {
   if (S.mode === 'zen') return 2;
   if (S.mode === 'daily') return S.turn < 3 ? 1 : S.turn < 10 ? 2 : 3;
-  return S.turn < 4 ? 1 : S.stage < 2 ? 2 : S.stage < 5 ? 3 : S.stage < 8 ? 4 : S.stage < 11 ? 5 : 6 + Math.floor((S.stage - 11) / 4);
+  return S.turn < 3 ? 1 : S.stage < 1 ? 2 : S.stage < 2 ? 3 : S.stage < 4 ? 4 : S.stage < 6 ? 5 : Math.min(8, S.stage);
 }
 function spawn(S) {
-  const max = S.bloom < 3 ? 2 : S.bloom < 8 ? 3 : 4, made = [];
+  const max = S.bloom < 3 ? 2 : S.bloom < 8 ? 3 : S.bloom < 21 ? 4 : 5, made = [];
   while (S.buds.length < budTarget(S)) {
     const near = n => Math.min(...S.hearts.map(h => dist(h, n)));
     const spots = free(S).filter(n => near(n) >= 2 && near(n) <= max);
@@ -205,7 +237,7 @@ export function takeBoon(S, id) {
 /** Fire the traced route and end the turn. Returns the events to animate, in order. */
 export function endTurn(S) {
   if (S.over || S.offer) return null;
-  const path = [...S.path], ev = { path, blooms: [], hits: [], dew: [], wilts: [], spawned: [], thinned: [], moth: null, season: null, stone: null, encore: false };
+  const path = [...S.path], ev = { path, blooms: [], hits: [], dew: [], wilts: [], spawned: [], thinned: [], moth: null, season: null, stone: null, encore: false, grew: false };
   const used = path.slice(1).map((n, i) => key(path[i], n));
   for (const k in S.links) {
     const e = S.links[k];
@@ -214,6 +246,7 @@ export function endTurn(S) {
     else if (++e.idle >= idleLimit(S)) { e.idle = 0; ev.thinned.push(k); if (!--e.l) delete S.links[k]; }
   }
   S.nextEnergy = 0; S.nextRoots = 0;
+  let chimed = false; // several chimes in one spark count once, or a crowd of them would never wilt
   const open = b => {
     S.buds = S.buds.filter(x => x !== b);
     const mult = ev.blooms.length + 1, pts = FLOWERS[b.type].pts * mult;
@@ -222,7 +255,7 @@ export function endTurn(S) {
     ev.blooms.push({ n: b.n, id: b.id, type: b.type, pts, mult });
     if (b.type === 'poppy') S.nextEnergy += 3;
     if (b.type === 'dandelion') S.nextRoots += 2;
-    if (b.type === 'bluebell') S.buds.forEach(o => o.t++);
+    if (b.type === 'bluebell' && !chimed) { chimed = true; S.buds.forEach(o => { if (o.t < 6) o.t++; }); }
     if (b.type === 'lotus') for (const n of neighbors(S, b.n)) S.links[key(n, b.n)].l = 3;
   };
   for (const n of path) {
@@ -242,7 +275,7 @@ export function endTurn(S) {
     return false;
   });
   S.turn++; S.added = []; S.path = [S.hearts[0]];
-  S.bonusEnergy = S.nextEnergy; S.bonusRoots = S.nextRoots;
+  S.bonusEnergy = S.nextEnergy; S.bonusRoots = S.nextRoots; S.sunny = false;
 
   if (S.mode === 'trials') {
     if (!S.buds.length) S.over = S.won = true;
@@ -255,13 +288,14 @@ export function endTurn(S) {
   }
   if (S.bloom >= seasonGoal(S.stage)) {
     S.stage++; S.season = S.stage % 4; ev.season = S.season;
-    for (const p in S.powers) S.powers[p]++;
-    if (S.mode !== 'zen' && S.stones.length < 5) ev.stone = addStone(S);
+    for (const p in S.powers) S.powers[p] = Math.min(5, S.powers[p] + 1);
+    if (!S.big) S.big = ev.grew = true;
+    if (S.mode !== 'zen' && S.stones.length < 8) ev.stone = addStone(S);
     S.offer = makeOffer(S);
     if (!S.offer.length) S.offer = null;
   }
   ev.spawned = spawn(S);
-  if (S.dew.length < 2 && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
+  if (S.dew.length < (S.big ? 3 : 2) && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
     const spots = free(S);
     if (spots.length) { const n = pick(S, spots); S.dew.push(n); S.grown = S.grown.filter(g => g.n !== n); }
   }
