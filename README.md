@@ -1,1 +1,17 @@
-# GameDesign
+# Synapse Garden
+
+A turn-based 3D puzzle game for phones. Grow glowing roots across a lake island, then send sparks along them to open flowers before they wilt.
+
+It is a plain web app with no build step: `npm start`, then open http://localhost:8080. Serve the folder over https (GitHub Pages works) and "Add to Home Screen" installs it full screen, with offline play.
+
+| File | What it holds |
+| --- | --- |
+| `js/data.js` | Flowers, boons, powers, upgrades, milestones and trials. Start here to change the game. |
+| `js/engine.js` | The rules. No drawing, so it runs in Node. |
+| `js/scene.js`, `js/flowers.js` | The 3D island and the procedural flowers (three.js, in `vendor/`). |
+| `js/main.js` | Touch controls, menus and progress. |
+| `js/store.js`, `js/audio.js` | Saves and synthesised sound. |
+
+`npm test` checks the rules, proves every trial can be solved at par, and plays the game by touch in a phone-sized browser (needs Playwright). `npm run balance` has a bot play many runs and prints how long they last. `node tools/shots.cjs <folder>` takes screenshots.
+
+When you change files, raise `CACHE` in `sw.js`.

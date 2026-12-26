@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Synapse Garden</title>
+<meta name="claude:search" content="Synapse Garden is a turn-based 3D puzzle game for phones. Players grow glowing roots across an island on a moonlit lake and send sparks to open flower buds before they wilt. It has seven flowers with abilities, seasonal boons, a greenhouse of upgrades, milestones, a daily garden, puzzle trials and a calm endless mode.">
+<meta name="theme-color" content="#1b1d52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Synapse Garden">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="title">
+<canvas id="world" aria-label="A garden island seen from above. Drag between lights to grow roots."></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<section id="home">
+  <h1>Synapse Garden</h1>
+  <div class="grow"></div>
+  <div id="modes"></div>
+  <nav>
+    <button id="openShed"></button><button id="openGoals"></button><button id="openBook"></button><button id="openHelp"></button>
+  </nav>
+</section>
+
+<header id="hud">
+  <button id="menu" class="round" aria-label="Pause"></button>
+  <div id="score"><b></b><span></span></div>
+  <div id="petals" role="img"></div>
+  <div id="year"><i></i><span></span></div>
+</header>
+
+<footer id="deck">
+  <p id="msg" aria-live="polite"></p>
+  <div id="energy" role="img"></div>
+  <div id="powers"></div>
+  <div id="acts">
+    <div id="tool" role="group" aria-label="Tool"><button id="grow"></button><button id="spark"></button></div>
+    <button id="undo" class="round" aria-label="Undo root"></button>
+    <button id="go"></button>
+  </div>
+</footer>
+
+<div id="toast" aria-live="polite"></div>
+<div id="veil" hidden></div>
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><h2 id="sheetTitle"></h2><div id="sheetBody"></div><div id="sheetFoot"></div></section>
+<p id="fail" hidden>This garden needs 3D graphics (WebGL), and this browser has them turned off. Try opening it in Safari or Chrome.</p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

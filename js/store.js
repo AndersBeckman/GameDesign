@@ -1,0 +1,37 @@
+// Saves. Local storage always; the artifact's private per-player database too when it is available.
+import { UPGRADES, FLOWERS } from './data.js';
+const PK = 'sg3-profile', RK = 'sg3-runs';
+const blank = () => ({ v: 1, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false });
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+const fix = p => { const b = blank(); return p && p.v === 1 ? { ...b, ...p, best: { ...b.best, ...p.best } } : b; };
+
+export let me = fix(read(PK));
+export let runs = read(RK) || {};
+export const spent = () => Object.entries(me.up).reduce((s, [id, n]) => s + (UPGRADES[id]?.cost.slice(0, n).reduce((a, b) => a + b, 0) || 0), 0);
+export const nectar = () => Math.max(0, me.earned - spent());
+export const unlocked = () => Object.keys(FLOWERS).filter(f => (me.stats.blooms || 0) >= FLOWERS[f].unlock);
+
+// Progress only ever goes up, so two devices merge by keeping the higher number of each pair.
+const most = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Math.max(o[k] ?? -Infinity, b[k]); return o; };
+function merge(a, b) {
+  const t = { ...a.best.trials }; for (const k in b.best.trials) t[k] = Math.min(t[k] ?? 99, b.best.trials[k]);
+  return { ...a, earned: Math.max(a.earned, b.earned), up: most(a.up, b.up), stats: most(a.stats, b.stats), seen: most(a.seen, b.seen), done: [...new Set([...a.done, ...b.done])], taught: a.taught || b.taught, best: { endless: Math.max(a.best.endless, b.best.endless), daily: most(a.best.daily, b.best.daily), trials: t } };
+}
+let doc = null, timer = 0, busy = false, again = false;
+async function push() { if (!doc) return; if (busy) { again = true; return; } busy = true; try { await doc.set(JSON.parse(JSON.stringify(me))); } catch { /* stays saved on this device */ } busy = false; if (again) { again = false; push(); } }
+export function save() { write(PK, me); clearTimeout(timer); timer = setTimeout(push, 2500); }
+export function saveRun(S) { runs[S.mode] = S.over ? undefined : S; write(RK, runs); }
+export function dropRun(mode) { delete runs[mode]; write(RK, runs); }
+export function restore(d) { if (d?.me) me = merge(fix(d.me), me); if (d?.runs) runs = d.runs; }
+export async function connect(onMerged) {
+  try {
+    const c = window.claude; if (!c?.use) return;
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const d = db.doc('data/users/' + id + '/profile'), snap = await d.get();
+    if (snap.metadata?.fromCache) return; // never overwrite a save we have not really seen
+    if (snap.exists) me = merge(me, fix(snap.data()));
+    doc = d; save(); onMerged();
+  } catch { /* offline or signed out: this device keeps the save */ }
+}
