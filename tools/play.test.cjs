@@ -42,6 +42,8 @@ test('phone playthrough', async t => {
       await p.click('#openBook'); assert.equal(await p.locator('.row img').count(), 14); await p.click('#sheetFoot .main'); await p.click('#openGoals'); await p.click('#sheetFoot .main');
       await p.click('[data-m=daily]'); assert.equal(await st(p, () => __garden.S.mode), 'daily'); await p.click('#menu'); await p.click('#sheetFoot button');
       await p.click('[data-m=endless]'); await st(p, () => { const G = __garden, S = G.S; S.bloom = 4; S.buds[0].n = 31; S.links['31-38'] = { l: 3, idle: 0 }; S.path = [38, 31]; G.draw(); }); await p.click('#go'); await p.click('[data-b]'); assert.equal(await st(p, () => Object.keys(__garden.S.boons).length), 1); assert.equal(await st(p, () => __garden.S.big), true);
+      await st(p, () => { const S = __garden.S; S.stage = 11; S.bloom = 999; S.offer = null; S.wilt = 0; __garden.draw(); }); await p.click('#go'); await p.waitForSelector('.wx .row'); assert.equal(await p.locator('.wx .row').count(), 3); await p.locator('[data-b]').first().click();
+      assert.equal(await p.locator('#score em svg').count(), 3); assert.equal(await st(p, () => { const e = document.querySelector('#score em').getBoundingClientRect(), s = document.querySelector('#score').getBoundingClientRect(); return e.right <= s.right - 4; }), true, 'weather fits the top bar'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); await p.click('#menu'); assert.equal(await p.locator('.wx .row').count(), 3); await p.click('#sheetFoot .main');
       assert.equal(await st(p, () => document.documentElement.scrollWidth <= innerWidth), true); assert.deepEqual(p.errs, []);
     });
     add('hover and press-and-hold name a flower; top-row flowers clear the top bar on every size', async () => {

@@ -25,3 +25,4 @@ When you change files, raise `CACHE` in `sw.js`.
 ## Hosting on GitHub Pages
 
 The site is the repository root, with no build step (Settings, Pages, Deploy from a branch, `/ (root)`). Bump `CACHE` in `sw.js` when files change. Progress moves between addresses with the code under Rules.
+- `node tools/late.mjs` reports whether Four Seasons stays a challenge late on, for eight kinds of player.

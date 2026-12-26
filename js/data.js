@@ -70,10 +70,20 @@ export const BOONS = {
   patience:{ name: 'Slow dusk',     max: 2, icon: 'moon',  text: 'New buds wait 1 turn longer.' },
   sister:  { name: 'Sister heart',  max: 1, icon: 'heart', text: 'A second heart appears. Sparks can start from either.' },
   weave:   { name: 'Woven roots',   max: 1, icon: 'weave', text: 'Roots may cross each other.' },
-  encore:  { name: 'Encore',        max: 1, icon: 'star',  text: 'Open 2 or more flowers in one spark and the other buds do not age.' },
+  encore:  { name: 'Encore',        max: 1, icon: 'star',  text: 'Open 2 or more flowers in one spark and the other buds do not age. Then it rests for 2 turns.' },
   moth:    { name: 'Luna moth',     max: 1, icon: 'moth',  text: 'Every 5 turns a moth opens the bud closest to wilting.' },
   dew:     { name: 'Heavy dew',     max: 1, icon: 'drop',  text: 'Dewdrops appear twice as often and give +3 energy.' },
-  mend:    { name: 'Spring rain',   max: 9, icon: 'rain',  text: 'Restore one lost heart petal right away.' },
+  mend:    { name: 'Spring rain',   max: 2, icon: 'rain',  text: 'Restore one lost heart petal right away.' },
+};
+
+// From the second year of Four Seasons every season brings weather, and later years bring more at once.
+export const WEATHER = {
+  drought: { name: 'Drought',   icon: 'sun',    text: '2 less energy each turn, and no new dew.' },
+  frost:   { name: 'Cold snap', icon: 'snow',   text: 'Idle roots thin 1 turn sooner.' },
+  gale:    { name: 'Gale',      icon: 'soil',   text: 'Each turn the wind wears down your 2 thickest idle roots.' },
+  haze:    { name: 'Heat haze', icon: 'heat',   text: 'New buds wait 1 turn less.' },
+  bramble: { name: 'Brambles',  icon: 'weave',  text: '3 extra stones block the way until the season ends.' },
+  rush:    { name: 'Wild growth', icon: 'sprout', text: '1 more bud grows at a time.' },
 };
 
 export const POWERS = {

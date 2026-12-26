@@ -121,3 +121,22 @@ test('fuzz: every island stays valid through whole runs', () => {
   for (let i = 1; i < 8; i++) for (let g = 0; g < 4; g++) { let S = E.newRun('isle', { isle: i, seed: g, perks: 7, upgrades: { spark: 2 } }), x = g + 3; const rand = () => (x = x * 16807 % 2147483647) / 2147483647;
     while (!S.over && S.turn < 80) { S = JSON.parse(JSON.stringify(S)); playTurn(S, rand); const at = [...S.hearts, ...S.stones, ...S.dew, ...(S.quiet || []), ...S.buds.map(b => b.n)]; assert.equal(new Set(at).size, at.length); for (const e of Object.values(S.links)) assert.ok(e.l >= 1 && e.l <= 3); } }
 });
+
+const late = stage => { const S = E.newRun('endless', { seed: 4 }); S.stage = stage - 1; S.big = true; S.bloom = E.seasonGoal(stage - 1); E.endTurn(S); S.offer = null; return S; };
+test('weather: none in year one, then one, two, three kinds, never a repeat from the season before', () => {
+  assert.deepEqual([3, 4, 8, 12, 20].map(s => late(s).weather.length), [0, 1, 2, 3, 3]);
+  const S = late(8), was = S.weather; S.wilt = 0; S.bloom = 999; E.endTurn(S); assert.ok(!S.weather.some(w => was.includes(w)));
+});
+test('weather: drought and tired hearts cost energy, never below 4', () => {
+  const S = late(4); S.weather = []; const e = E.energyMax(S); S.weather = ['drought']; assert.equal(E.energyMax(S), e - 2); S.stage = 80; assert.equal(E.energyMax(S), 4);
+});
+test('weather: brambles crumble when the season ends, and older stones stay', () => {
+  for (let seed = 1; seed < 80; seed++) { const S = E.newRun('endless', { seed }); S.stage = 3; S.bloom = 999; E.endTurn(S); S.offer = null; if (!S.weather.includes('bramble')) continue; const br = [...S.brambles], old = S.stones.filter(n => !br.includes(n)); assert.ok(br.length > 0); S.wilt = 0; E.endTurn(S); assert.ok(old.every(n => S.stones.includes(n))); assert.deepEqual(S.brambles, []); return; }
+  assert.fail('no brambles in 80 gardens');
+});
+test('weather: a gale wears the 2 thickest idle roots', () => {
+  const S = run(); S.weather = ['gale']; S.boons.deep = 2; L(S, 17, 22, 3); L(S, 22, 27, 2); L(S, 21, 22, 1); S.buds = []; E.endTurn(S); assert.deepEqual([K(17, 22), K(22, 27), K(21, 22)].map(k => S.links[k].l), [2, 1, 1]);
+});
+test('encore rests for two turns after it plays', () => {
+  const S = run(); S.boons.encore = 1; const go = () => { S.buds = []; S.offer = null; S.links = {}; S.stones = []; L(S, 17, 22, 3); L(S, 12, 17, 3); bud(S, o(17), 'daisy', 9); bud(S, o(12), 'daisy', 9); S.path = [22, 17, 12].map(o); return E.endTurn(S).encore; }; assert.deepEqual([go(), go(), go(), go()], [true, false, false, true]);
+});

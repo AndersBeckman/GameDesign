@@ -1,5 +1,5 @@
 // Pure game rules: no drawing, no storage, no clock. The whole run is the plain JSON object `S`.
-import { FLOWERS, BOONS, TRIALS, ISLES } from './data.js';
+import { FLOWERS, BOONS, TRIALS, ISLES, WEATHER } from './data.js';
 
 // The grid is 7x9. A garden starts on the inner 5x7; S.big opens a row at each end (5x9), so it grows without getting wider.
 export const W = 7, H = 9, N = W * H, HEART = 38;
@@ -37,6 +37,11 @@ function rnd(S) { // mulberry32, state kept in S so runs can be saved and dailie
 }
 const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const boon = (S, id) => S.boons[id] || 0;
+const sky = (S, id) => S.weather?.includes(id) ? 1 : 0;
+/** Four Seasons only: 1 for the first four seasons, then 2, 3... */
+export const year = S => S.mode === 'endless' ? 1 + Math.floor(S.stage / 4) : 1;
+/** From the fourth year the heart tires, a little more each year. No garden lasts forever. */
+export const tired = S => Math.max(0, year(S) - 3);
 
 export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'], upgrades = {}, trial = 0, isle = 0, perks = 0 } = {}) {
   const land = mode === 'isle' ? ISLES[isle - 1] : null;
@@ -73,15 +78,15 @@ function makeBud(S, n, type) {
   const d = Math.min(...S.hearts.map(h => dist(h, n))), far = d >= 5 ? 2 : d >= 3 ? 1 : 0;
   // From the second year on, buds grow less patient.
   const slack = S.mode === 'isle' ? ISLES[S.isle - 1].turns : 0;
-  const t = Math.max(S.mode === 'endless' && S.stage >= 9 ? 1 : 2, 3 + far + FLOWERS[type].turns + slack + boon(S, 'patience') - (S.mode === 'endless' && S.stage >= 3 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 6 ? 1 : 0));
+  const t = Math.max(S.mode === 'endless' && S.stage >= 8 ? 1 : 2, 3 + far + FLOWERS[type].turns + slack + boon(S, 'patience') - sky(S, 'haze') - (S.mode === 'endless' && S.stage >= 3 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 6 ? 1 : 0));
   return { id: S.nid++, n, type, t, born: S.turn, need: type === 'rose' ? 2 : 1 };
 }
 
 export const rootLimit = S => (S.rule === 'prune' ? 1 : 2) + boon(S, 'thumb') + S.bonusRoots;
-export const energyMax = S => S.baseEnergy + boon(S, 'bright') + S.bonusEnergy;
+export const energyMax = S => Math.max(4, S.baseEnergy + boon(S, 'bright') + S.bonusEnergy - 2 * sky(S, 'drought') - tired(S));
 export const BLOOM_ENERGY = 1; // each flower a spark opens gives it a little energy to go on
 export const dewValue = S => boon(S, 'dew') ? 3 : 2;
-export const idleLimit = S => Math.max(1, ({ refractory: 3, prune: 5 }[S.rule] || 2) + boon(S, 'deep') - (S.mode === 'endless' && S.stage >= 8 ? 1 : 0)); // the third year is harsh
+export const idleLimit = S => Math.max(1, ({ refractory: 3, prune: 5 }[S.rule] || 2) + boon(S, 'deep') - sky(S, 'frost') - (S.mode === 'endless' && S.stage >= 8 ? 1 : 0)); // the third year is harsh
 export const linkCost = (l, S) => { const c = S.rule === 'myelin' ? [0, 4, 2, 0][l.l] : 4 - l.l; return S.sunny ? Math.min(1, c) : c; };
 export const QUIET_COST = 2, QUIET_REST = 4;
 /** Is this quiet cap awake (Quiet Atoll)? */
@@ -228,7 +233,7 @@ function budTarget(S) {
   if (S.mode === 'zen') return 2;
   if (S.mode === 'isle') { const g = ISLES[S.isle - 1].goal, p = S[g.stat] / g.n; return S.rule === 'hebb' ? (p < .4 ? 3 : 4) : S.turn < 3 ? 2 : p < .3 ? 3 : p < .7 || S.rule === 'memory' ? 4 : 5; }
   if (S.mode === 'daily') return S.turn < 3 ? 1 : S.turn < 10 ? 2 : 3;
-  return S.turn < 3 ? 1 : S.stage < 1 ? 2 : S.stage < 2 ? 3 : S.stage < 4 ? 4 : S.stage < 6 ? 5 : S.stage < 9 ? 6 : 7;
+  return (S.turn < 3 ? 1 : S.stage < 1 ? 2 : S.stage < 2 ? 3 : S.stage < 4 ? 4 : S.stage < 6 ? 5 : S.stage < 9 ? 6 : 7) + sky(S, 'rush');
 }
 function spawn(S) {
   const max = S.mode === 'isle' ? 4 : S.bloom < 3 ? 2 : S.bloom < 8 ? 3 : S.bloom < 21 ? 4 : 5, made = [];
@@ -256,6 +261,14 @@ function addStone(S) {
   const n = pick(S, ok);
   S.stones.push(n); S.grown = S.grown.filter(g => g.n !== n);
   return n;
+}
+
+/** New weather each season from the second year: one kind, then two, then three. Never the same kinds twice running. */
+function changeWeather(S) {
+  if (S.brambles?.length) S.stones = S.stones.filter(n => !S.brambles.includes(n));
+  const last = S.weather || [], pool = Object.keys(WEATHER).filter(w => !last.includes(w)); S.weather = []; S.brambles = [];
+  for (let i = Math.min(3, year(S) - 1); i > 0 && pool.length; i--) S.weather.push(pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]);
+  if (sky(S, 'bramble')) for (let i = 0; i < 3; i++) { const n = addStone(S); if (n !== null) S.brambles.push(n); }
 }
 
 function makeOffer(S) {
@@ -289,6 +302,7 @@ export function endTurn(S) {
     else if (S.added.includes(k)) e.idle = 0;
     else if (++e.idle >= idleLimit(S)) { e.idle = 0; ev.thinned.push(k); if (!--e.l) delete S.links[k]; }
   }
+  if (sky(S, 'gale')) for (const k of Object.keys(S.links).filter(k => !used.includes(k) && !S.added.includes(k)).sort((a, b) => S.links[b].l - S.links[a].l).slice(0, 2)) { ev.thinned.push(k); if (!--S.links[k].l) delete S.links[k]; }
   S.nextEnergy = 0; S.nextRoots = 0;
   let calm = path.some(n => quietAwake(S, n)); // a quiet cap or a Rest aster stops the clock
   ev.quiet = path.filter(n => quietAwake(S, n));
@@ -296,7 +310,7 @@ export function endTurn(S) {
   let chimed = false; // several chimes in one spark count once, or a crowd of them would never wilt
   const open = b => {
     S.buds = S.buds.filter(x => x !== b);
-    const mult = ev.blooms.length + 1, pts = (b.type === 'dahlia' ? 1 + Math.floor(rnd(S) * 6) : worth(S, b.type)) * mult;
+    const mult = ev.blooms.length + 1, pts = (b.type === 'dahlia' ? 1 + Math.floor(rnd(S) * 6) : worth(S, b.type) + (S.weather?.length || 0)) * mult; // braving bad weather pays
     if (S.expect) S.expect[b.type] = Math.min(4, (S.expect[b.type] || 0) + 2);
     S.bloom++; S.score += pts;
     S.grown.push({ n: b.n, type: b.type }); if (S.grown.length > KEEP) S.grown.shift();
@@ -325,7 +339,8 @@ export function endTurn(S) {
   S.streak = ev.blooms.length ? S.streak + 1 : 0;
   if (S.streak && S.streak % STREAK === 0 && S.mode !== 'trials') { const p = Object.keys(S.powers).sort((a, b) => S.powers[a] - S.powers[b])[0]; if (S.powers[p] < (S.maxCharge || MAX_CHARGE)) { S.powers[p]++; ev.gift = p; } }
   S.combo = Math.max(S.combo, ev.blooms.length);
-  ev.encore = !!boon(S, 'encore') && ev.blooms.length > 1;
+  ev.encore = !!boon(S, 'encore') && ev.blooms.length > 1 && !(S.encoreRest > S.turn);
+  if (ev.encore) S.encoreRest = S.turn + 3; // it rests for two turns, or time would stand still
   if (boon(S, 'moth') && S.turn % 5 === 0 && S.buds.length) {
     const b = [...S.buds].sort((a, b) => a.t - b.t)[0];
     ev.moth = b.n; open(b);
@@ -356,11 +371,12 @@ export function endTurn(S) {
     for (const p in S.powers) S.powers[p] = Math.min(Math.max(S.maxCharge || MAX_CHARGE, S.powers[p]), S.powers[p] + 1);
     if (!S.big) S.big = ev.grew = true;
     if (S.mode !== 'zen' && S.stones.length < (S.mode === 'isle' ? 2 : 4)) ev.stone = addStone(S);
+    if (S.mode === 'endless') changeWeather(S);
     S.offer = makeOffer(S);
     if (!S.offer.length) S.offer = null;
   }
   ev.spawned = spawn(S);
-  if (S.dew.length < 2 && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
+  if (S.dew.length < 2 && !sky(S, 'drought') && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
     const spots = free(S);
     if (spots.length) { const n = pick(S, spots); S.dew.push(n); S.grown = S.grown.filter(g => g.n !== n); }
   }

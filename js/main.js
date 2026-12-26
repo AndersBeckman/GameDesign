@@ -1,5 +1,5 @@
 import * as E from './engine.js';
-import { FLOWERS, BOONS, POWERS, UPGRADES, MILESTONES, MODES, SEASONS, TRIALS, COMMON, ISLES, PERKS, PRESTIGE_BAR, FIRST_SET } from './data.js';
+import { FLOWERS, BOONS, POWERS, UPGRADES, MILESTONES, MODES, SEASONS, WEATHER, TRIALS, COMMON, ISLES, PERKS, PRESTIGE_BAR, FIRST_SET } from './data.js';
 import { createScene, calm } from './scene.js';
 import * as store from './store.js';
 import { play, unlock, setSound } from './audio.js';
@@ -13,6 +13,7 @@ const ICON = {
   moth: '<path d="M12 7v11M12 9C9 3 3 4 3 8s4 5 9 4M12 9c3-6 9-5 9-1s-4 5-9 4M12 13c-4 0-6 3-5 6 3 1 5-2 5-4M12 13c4 0 6 3 5 6-3 1-5-2-5-4"/>', drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
   rain: '<path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9-1 4 4 0 0 1 1 9M8 18l-1 3M13 17l-1 4M18 18l-1 3"/>', can: '<path d="M6 10h9v10H6zM15 13l6-5M19 6l4 4M8 10c0-5 6-5 6 0"/>',
   house: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', flag: '<path d="M6 21V4c5-3 8 3 13 0v9c-5 3-8-3-13 0"/>', book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.400c-.8.4-1 .9-1 1.600M12 17v.1"/>',
+  snow: '<path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 3.500l3 3 3-3M9 20.500l3-3 3 3"/>', heat: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3 0-6 2-9z"/>',
   check: '<path d="m5 13 4 4L19 7"/>', lock: '<path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/>', petal: '<path class="f" d="M12 2c5 5 6 9 6 12a6 6 0 0 1-12 0c0-3 1-7 6-12z"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9zM17 9c1.500 2 1.500 4 0 6M19.500 6.500c3 3.500 3 7.500 0 11"/>',
 };
 // Pencil doodles for the title buttons.
@@ -91,7 +92,7 @@ async function end() {
   if (ev.gift) { msg += ` ${E.STREAK} blooming turns in a row: +1 ${POWERS[ev.gift].name.toLowerCase()}!`; play.season(); }
   if (ev.season !== null) { world.setSeason(ev.season); play.season(); world.celebrate(); }
   checkMilestones(); store.saveRun(run); draw();
-  if (run.over) setTimeout(() => S === run && finish(run), calm ? 0 : 500); else if (run.offer) setTimeout(() => S === run && offer(ev.grew), calm ? 0 : ev.grew ? 1500 : 500);
+  if (run.over) setTimeout(() => S === run && finish(run), calm ? 0 : 500); else if (run.offer || ev.season !== null && run.weather?.length) setTimeout(() => S === run && offer(ev.grew), calm ? 0 : ev.grew ? 1500 : 500);
   if (ev.grew) { msg = 'The garden is growing!'; draw(); }
 }
 function settle(run) {
@@ -115,6 +116,7 @@ function draw() {
   $s('u').style.width = (goal ? Math.min(1, S[goal.stat] / goal.n) : S.mode === 'daily' ? Math.min(1, S.turn / E.DAILY_TURNS) : t ? S.bloom / tot : Math.min(1, (S.bloom - p) / (g - p))) * 100 + '%';
   const togo = Math.max(0, g - S.bloom);
   $s('span').textContent = t ? `Turn (par ${TRIALS[S.trial].par})` : S.mode === 'daily' ? `Turn ${Math.min(S.turn, E.DAILY_TURNS)} of ${E.DAILY_TURNS}` : goal ? `of ${goal.n} ${goal.stat === 'score' ? 'points' : 'flowers'}` : `${togo} to ${SEASONS[(S.season + 1) % 4].toLowerCase()}`;
+  $s('em')?.remove(); $s('i').insertAdjacentHTML('afterend', S.weather?.length ? `<em role="img" aria-label="Weather: ${S.weather.map(w => WEATHER[w].name).join(', ')}">${S.weather.map(w => icon(WEATHER[w].icon)).join('')}</em>` : '');
   $s('i').setAttribute('aria-label', t ? `${S.bloom} of ${tot} open` : goal ? `${S[goal.stat]} of ${goal.n}` : `${SEASONS[S.season]}, ${togo} more bloom${togo === 1 ? '' : 's'} until the season turns`);
   $('msg').textContent = msg;
   const max = E.energyMax(S), left = Math.max(0, E.energyLeft(S, S.path)), top = Math.max(max, left);
@@ -217,9 +219,11 @@ function openSheet(title, body, { foot = [], close = true, onBody } = {}) {
 function closeSheet() { $('veil').hidden = $('sheet').hidden = true; sheetClose = null; }
 const rowHtml = ({ pic, name, text, side = '', cls = '', tag = 'div', attr = '', extra = '' }) => `<${tag} class="row ${cls}" ${attr}><span class="pic">${pic}</span><span><b>${name}</b><small>${text}</small>${extra}</span><span class="side">${side}</span></${tag}>`;
 
+const weatherRows = S => (S.weather || []).map(w => rowHtml({ pic: icon(WEATHER[w].icon), name: WEATHER[w].name, text: WEATHER[w].text })).join('');
+const weatherHtml = S => S.weather?.length ? `<h3 class="part">This season’s weather</h3><div class="rows wx">${weatherRows(S)}</div><p class="soft" style="margin-top:8px">Braving it pays: flowers are worth ${S.weather.length} more point${S.weather.length > 1 ? 's' : ''}.${E.tired(S) ? ` Year ${E.year(S)}: the heart tires, ${E.tired(S)} less energy a turn.` : ''}</p>` : '';
 function offer(grew) {
-  if (!S?.offer) return;
-  openSheet(S.turn === 1 ? 'Head start' : S.isle ? 'A boon washes ashore' : `${SEASONS[S.season]} arrives`, `<p>Choose a boon to keep for this garden.${S.turn > 1 ? ' Every power also gains a charge.' : ''}${grew ? ' The garden has grown, and new spots woke up at each end.' : ''}</p><div class="rows">` + S.offer.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] ? `Level ${S.boons[id] + 1}` : '', tag: 'button', attr: `data-b="${id}"` })).join('') + '</div>',
+  if (!S?.offer) { if (S?.weather?.length) openSheet(`${SEASONS[S.season]} arrives`, `<p>You have every boon there is. Every power gains a charge.</p>${weatherHtml(S)}`, { foot: [['Carry on', closeSheet, true]] }); return; }
+  openSheet(S.turn === 1 ? 'Head start' : S.isle ? 'A boon washes ashore' : `${SEASONS[S.season]} arrives`, `<p>Choose a boon to keep for this garden.${S.turn > 1 ? ' Every power also gains a charge.' : ''}${grew ? ' The garden has grown, and new spots woke up at each end.' : ''}</p>${weatherHtml(S)}${S.weather?.length ? '<h3 class="part">Your boon</h3>' : ''}<div class="rows">` + S.offer.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] ? `Level ${S.boons[id] + 1}` : '', tag: 'button', attr: `data-b="${id}"` })).join('') + '</div>',
     { close: false, onBody: e => { const b = e.target.closest('[data-b]'); if (!b) return; unlock(); play.bloom(1); E.takeBoon(S, b.dataset.b); msg = BOONS[b.dataset.b].name + ': ' + BOONS[b.dataset.b].text; closeSheet(); store.saveRun(S); draw(); } });
 }
 function finish(run) {
@@ -259,7 +263,7 @@ function help() {
     <h3>Buds</h3><p>Press and hold any flower to see its name and what it does. The number is the turns a bud has left. When it runs out the bud wilts and the heart loses a petal. Open several flowers with one spark and the second counts double, the third triple. Four blooming turns in a row earn a free power.</p>
     <h3>Dew</h3><p>A spark that passes a dewdrop gains 2 energy on the way.</p>
     <h3>Powers</h3><p>Water gives one bud 3 more turns. Sun makes every root cost 1 energy for a turn. Seeds sends roots all the way to a bud you tap. You gain one of each when the season turns, up to 3.</p>
-    <h3>Seasons</h3><p>As flowers open the season turns. The garden grows after the first one. You pick a boon and gain powers, but more buds and stones appear.</p>
+    <h3>Seasons</h3><p>As flowers open the season turns. The garden grows after the first one. You pick a boon and gain powers, but more buds and stones appear. From the second year every season also brings weather, such as a drought or a gale. Later years bring more at once, and flowers are worth more while it lasts. From the fourth year the heart slowly tires, so see how far you can get.</p>
     <h3>The Archipelago</h3><p>Once you have mastered the garden you can prestige. Your nectar and greenhouse start over. In return you gain a lasting perk and passage to a new island with its own rule. Win there to prestige again.</p></div>
     ${S ? '' : `<h3 class="part">Move your progress</h3><p class="soft">Copy this code, then paste it into the game on another device or address. Unfinished gardens stay behind.</p><div class="move"><button data-copy>Copy my code</button><textarea id="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Progress code" placeholder="Paste a code here"></textarea><button data-load>Load pasted code</button><p id="moved" role="status"></p></div>`}`, { foot: [['Got it', closeSheet, true]], onBody: async e => {
       const b = e.target.closest('button'), t = $('code'); if (!b || !t) return; const say = m => { $('moved').textContent = m; };
@@ -307,7 +311,7 @@ function isleDone(run, again) {
 function pause() {
   if (!S || ui.busy) return; play.tap();
   const have = Object.keys(S.boons);
-  openSheet('Paused', `<p>${S.isle ? `${ISLES[S.isle - 1].name}: ${ISLES[S.isle - 1].text}` : MODES[S.mode].name + '.'} Your garden is saved, so you can come back any time.</p>` + (have.length ? '<div class="rows">' + have.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] > 1 ? '×' + S.boons[id] : '' })).join('') + '</div>' : S.mode === 'trials' ? '' : `<p>You have no boons yet. The first comes when ${S.isle ? 'you open 8 flowers' : 'the season turns'}.</p>`) + `<div class="rows" style="margin-top:9px">${rowHtml({ pic: icon('sound'), name: 'Sound', text: 'Music, chimes and vibration', side: `<button class="buy" data-s>${me().sound ? 'On' : 'Off'}</button>` })}${rowHtml({ pic: icon('help'), name: 'How to play', text: 'Rules in one page', tag: 'button', attr: 'data-h' })}${rowHtml({ pic: icon('undo'), name: 'Start over', text: 'Give up this garden and plant a new one', side: '<button class="buy" data-r>Restart</button>' })}</div>`,
+  openSheet('Paused', `<p>${S.isle ? `${ISLES[S.isle - 1].name}: ${ISLES[S.isle - 1].text}` : MODES[S.mode].name + '.'} Your garden is saved, so you can come back any time.</p>${weatherHtml(S)}` + (have.length ? '<div class="rows">' + have.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] > 1 ? '×' + S.boons[id] : '' })).join('') + '</div>' : S.mode === 'trials' ? '' : `<p>You have no boons yet. The first comes when ${S.isle ? 'you open 8 flowers' : 'the season turns'}.</p>`) + `<div class="rows" style="margin-top:9px">${rowHtml({ pic: icon('sound'), name: 'Sound', text: 'Music, chimes and vibration', side: `<button class="buy" data-s>${me().sound ? 'On' : 'Off'}</button>` })}${rowHtml({ pic: icon('help'), name: 'How to play', text: 'Rules in one page', tag: 'button', attr: 'data-h' })}${rowHtml({ pic: icon('undo'), name: 'Start over', text: 'Give up this garden and plant a new one', side: '<button class="buy" data-r>Restart</button>' })}</div>`,
     { foot: [['Home', goHome], ['Keep playing', closeSheet, true]], onBody: e => {
       if (e.target.closest('[data-s]')) { me().sound = !me().sound; setSound(me().sound); store.save(); e.target.textContent = me().sound ? 'On' : 'Off'; }
       else if (e.target.closest('[data-h]')) help();
