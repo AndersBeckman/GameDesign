@@ -20,5 +20,4 @@ When you change files, raise `CACHE` in `sw.js`.
 
 - The bar for the first prestige is `PRESTIGE_BAR` in `js/data.js`. Each later prestige needs the newest island won.
 - A prestige resets nectar and greenhouse upgrades, and grants the next entry in `PERKS` and `ISLES`.
-- **Temporary:** `TEST_PRESTIGE` in `js/data.js` shows the "Test prestige" button. Set it to `false` to remove it.
 - `node tools/isles.mjs` reports how often a careful and a careless bot win each island.

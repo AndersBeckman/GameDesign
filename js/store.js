@@ -15,16 +15,9 @@ export const nectar = () => Math.max(0, me.earned - spent());
 // Island flowers join once their island is won, or left behind by a prestige.
 export const unlocked = () => Object.keys(FLOWERS).filter(f => { const i = FLOWERS[f].isle; return i ? me.isles[i] || me.p > i : (me.stats.blooms || 0) >= FLOWERS[f].unlock; });
 
-/** Prestige: the greenhouse starts over, and the next island and perk open. A test one can be undone. */
-export function prestige(test) {
-  if (test && !me.before) me.before = JSON.parse(JSON.stringify({ earned: me.earned, up: me.up, p: me.p, isles: me.isles, done: me.done }));
-  if (!test) delete me.before;
+/** Prestige: the greenhouse starts over, and the next island and perk open. */
+export function prestige() {
   me.p++; me.earned = 0; me.up = {}; dropRun('isle'); save();
-}
-export function undoTest() {
-  const b = me.before; if (!b) return;
-  me.done = me.done.filter(id => !isleGoal(id) || b.done.includes(id));
-  Object.assign(me, { earned: b.earned, up: b.up, p: b.p, isles: b.isles, era: me.era + 1 }); delete me.before; dropRun('isle'); save();
 }
 const isleGoal = id => /^i\d$/.test(id);
 
@@ -32,10 +25,10 @@ const isleGoal = id => /^i\d$/.test(id);
 const most = (a = {}, b = {}) => { const o = { ...a }; for (const k in b) o[k] = Math.max(o[k] ?? -Infinity, b[k]); return o; };
 export function merge(a, b) {
   const t = { ...a.best.trials }; for (const k in b.best.trials) t[k] = Math.min(t[k] ?? 99, b.best.trials[k]);
-  // A prestige or an undo lowers some numbers on purpose, so the save that is further along decides those.
+  // A prestige lowers some numbers on purpose, so the save that is further along decides those.
   const d = a.era - b.era || a.p - b.p, w = d < 0 ? b : a, isles = { ...w.isles };
   if (a.era === b.era) for (const s of [a, b]) for (const k in s.isles) isles[k] = Math.min(isles[k] ?? 999, s.isles[k]);
-  return { ...a, era: w.era, p: w.p, isles, before: w.before, earned: d ? w.earned : Math.max(a.earned, b.earned), up: d ? w.up : most(a.up, b.up), stats: most(a.stats, b.stats), seen: most(a.seen, b.seen), done: [...new Set([...a.done, ...b.done])].filter(id => a.era === b.era || !isleGoal(id) || w.done.includes(id)), taught: a.taught || b.taught, best: { endless: Math.max(a.best.endless, b.best.endless), daily: most(a.best.daily, b.best.daily), trials: t } };
+  return { ...a, era: w.era, p: w.p, isles, earned: d ? w.earned : Math.max(a.earned, b.earned), up: d ? w.up : most(a.up, b.up), stats: most(a.stats, b.stats), seen: most(a.seen, b.seen), done: [...new Set([...a.done, ...b.done])].filter(id => a.era === b.era || !isleGoal(id) || w.done.includes(id)), taught: a.taught || b.taught, best: { endless: Math.max(a.best.endless, b.best.endless), daily: most(a.best.daily, b.best.daily), trials: t } };
 }
 let doc = null, timer = 0, busy = false, again = false;
 async function push() { if (!doc) return; if (busy) { again = true; return; } busy = true; try { await doc.set(JSON.parse(JSON.stringify(me))); } catch { /* stays saved on this device */ } busy = false; if (again) { again = false; push(); } }

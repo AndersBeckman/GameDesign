@@ -1,5 +1,5 @@
 import * as E from './engine.js';
-import { FLOWERS, BOONS, POWERS, UPGRADES, MILESTONES, MODES, SEASONS, TRIALS, COMMON, ISLES, PERKS, PRESTIGE_BAR, TEST_PRESTIGE, FIRST_SET } from './data.js';
+import { FLOWERS, BOONS, POWERS, UPGRADES, MILESTONES, MODES, SEASONS, TRIALS, COMMON, ISLES, PERKS, PRESTIGE_BAR, FIRST_SET } from './data.js';
 import { createScene, calm } from './scene.js';
 import * as store from './store.js';
 import { play, unlock, setSound } from './audio.js';
@@ -278,15 +278,14 @@ function isles() {
   const p = me().p, ready = canPrestige();
   openSheet('The Archipelago', `<p>${p ? `Prestige ${p} of ${ISLES.length}. Win the newest island, then prestige to reach the next.` : 'Seven islands, each with a rule borrowed from real neurons. Your first prestige opens the way.'}</p>`
     + (p < ISLES.length ? `<div class="goalbox"><b>${ready ? 'You are ready to prestige' : p ? 'To prestige again' : 'To prestige'}</b>${bar().map(b => `<div class="need ${b.v >= b.goal ? 'met' : ''}">${icon(b.v >= b.goal ? 'check' : 'flag')}<span>${b.name}</span><span>${b.v} of ${b.goal}</span></div>`).join('')}</div>` : '')
-    + (TEST_PRESTIGE ? `<div class="test"><b>Testing tools</b><p>Does exactly what a prestige does, without the requirements.</p><div><button data-test ${p >= ISLES.length ? 'disabled' : ''}>Test prestige</button><button data-undo ${me().before ? '' : 'disabled'}>Undo test prestiges</button></div></div>` : '')
     + '<div class="rows">' + ISLES.map((l, i) => { const n = i + 1, ok = n <= p, won = me().isles[n]; return rowHtml({ pic: ok ? won ? icon('check') : n : icon('lock'), name: ok ? l.name : `Island ${n}`, text: ok ? l.idea : i ? `Opens with prestige ${n}` : 'Opens with your first prestige', side: won ? `${won} turns` : ok ? 'Sail' : '', cls: ok ? won ? 'done' : '' : 'locked', tag: ok ? 'button' : 'div', attr: ok ? `data-i="${n}"` : '' }); }).join('') + '</div>'
     + (p ? `<h3 class="part">Your perks</h3><div class="rows">${PERKS.slice(0, p).map(k => rowHtml({ pic: icon(k.icon), name: k.name, text: k.text })).join('')}</div>` : ''),
-    { foot: [['Close', closeSheet, !ready], ...(ready ? [['Prestige', () => askPrestige(false), true]] : [])], onBody: e => { const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); play.tap(); if (b.dataset.i) isleCard(+b.dataset.i); else if ('test' in b.dataset) askPrestige(true); else if ('undo' in b.dataset) { store.undoTest(); checkMilestones(); toast('Test undone', 'Your nectar, upgrades and islands are back'); home(); isles(); } } });
+    { foot: [['Close', closeSheet, !ready], ...(ready ? [['Prestige', () => askPrestige(), true]] : [])], onBody: e => { const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); play.tap(); if (b.dataset.i) isleCard(+b.dataset.i); } });
 }
-function askPrestige(test) {
+function askPrestige() {
   const n = me().p + 1, k = PERKS[n - 1], l = ISLES[n - 1], ups = Object.values(me().up).reduce((a, b) => a + b, 0);
-  openSheet(`Prestige ${n}`, `<h3 class="part">You gain, for good</h3><div class="rows">${rowHtml({ pic: icon(k.icon), name: k.name, text: k.text })}${rowHtml({ pic: icon('flag'), name: l.name, text: `A new island: ${l.idea.toLowerCase()}` })}</div><h3 class="part">You give up</h3><p>${store.nectar()} nectar and ${ups} greenhouse upgrade${ups === 1 ? '' : 's'}. Flowers, stars, milestones and best scores all stay.${test ? ' This is a test, so you can undo it afterwards.' : ''}</p>`,
-    { foot: [['Not yet', isles], [test ? 'Test it' : 'Prestige', () => { if (!test && !canPrestige()) return isles(); store.prestige(test); checkMilestones(); play.season(); world.celebrate(); toast(`Prestige ${n}`, `${k.name}: ${k.text}`); home(); isleCard(n); }, true]] });
+  openSheet(`Prestige ${n}`, `<h3 class="part">You gain, for good</h3><div class="rows">${rowHtml({ pic: icon(k.icon), name: k.name, text: k.text })}${rowHtml({ pic: icon('flag'), name: l.name, text: `A new island: ${l.idea.toLowerCase()}` })}</div><h3 class="part">You give up</h3><p>${store.nectar()} nectar and ${ups} greenhouse upgrade${ups === 1 ? '' : 's'}. Flowers, stars, milestones and best scores all stay.</p>`,
+    { foot: [['Not yet', isles], ['Prestige', () => { if (!canPrestige()) return isles(); store.prestige(); checkMilestones(); play.season(); world.celebrate(); toast(`Prestige ${n}`, `${k.name}: ${k.text}`); home(); isleCard(n); }, true]] });
 }
 const scienceHtml = l => `<div class="goalbox science"><b>The real science: ${l.idea.toLowerCase()}</b><p>${l.science}</p></div>`;
 function isleCard(n) {
@@ -298,7 +297,7 @@ function isleDone(run, again) {
   const l = ISLES[run.isle - 1], t = run.turn - 1, go = run.won && canPrestige() && run.isle === me().p;
   if (run.won) { play.season(); world.celebrate(); } else play.end();
   openSheet(run.won ? `${l.name} is yours` : 'The tide comes in', `<div class="sum"><div><b>${run.bloom}</b>blooms</div><div><b>${run.score}</b>points</div><div><b>${t}</b>turns</div></div><p style="margin-top:12px">${run.won ? `${FLOWERS[l.native].name} now grows in Four Seasons too. ${run.record ? 'Your fastest win here.' : `Your fastest win: ${me().isles[run.isle]} turns.`}` : `You reached ${run[l.goal.stat]} of ${l.goal.n}. ${l.text}`} This garden earned ${run.nectar || 0} nectar.</p>${run.won ? scienceHtml(l) : ''}`,
-    { close: false, foot: [['Islands', () => { goHome(); isles(); }], ['Again', again, !go && !run.won], ...(go ? [['Prestige', () => { goHome(); askPrestige(false); }, true]] : [])] });
+    { close: false, foot: [['Islands', () => { goHome(); isles(); }], ['Again', again, !go && !run.won], ...(go ? [['Prestige', () => { goHome(); askPrestige(); }, true]] : [])] });
 }
 function pause() {
   if (!S || ui.busy) return; play.tap();

@@ -7,8 +7,10 @@ test('syncing: the newer prestige decides nectar and upgrades, both ways round',
 test('syncing: same prestige keeps the best of both, and island wins from both', () => {
   const m = store.merge(P({ p: 3, earned: 5, isles: { 1: 30 } }), P({ p: 3, earned: 9, isles: { 1: 28, 2: 40 } })); assert.equal(m.earned, 9); assert.deepEqual(m.isles, { 1: 28, 2: 40 });
 });
-test('undoing test prestiges restores everything and wins over an older synced copy', () => {
-  Object.assign(store.me, { earned: 90, up: { petals: 1 } }); store.prestige(true); store.prestige(true); assert.equal(store.me.p, 2); assert.equal(store.nectar(), 0);
-  store.me.isles[1] = 20; store.me.done.push('i1'); const cloud = JSON.parse(JSON.stringify(store.me)); store.undoTest();
-  const m = store.merge(store.me, cloud); assert.equal(m.p, 0); assert.equal(m.earned, 90); assert.deepEqual(m.up, { petals: 1 }); assert.deepEqual(m.isles, {}); assert.ok(!m.done.includes('i1')); assert.equal(m.before, undefined);
+test('a prestige resets nectar and upgrades, and an older synced copy cannot bring them back', () => {
+  Object.assign(store.me, { earned: 90, up: { petals: 1 } }); const cloud = JSON.parse(JSON.stringify(store.me)); store.prestige();
+  const m = store.merge(store.me, cloud); assert.equal(m.p, 1); assert.equal(m.earned, 0); assert.deepEqual(m.up, {});
+});
+test('a save that undid its test prestiges still wins over an older copy that had not', () => {
+  const m = store.merge(P({ era: 1, earned: 90 }), P({ p: 2, isles: { 1: 20 }, done: ['i1'] })); assert.equal(m.p, 0); assert.equal(m.earned, 90); assert.deepEqual(m.isles, {}); assert.deepEqual(m.done, []);
 });

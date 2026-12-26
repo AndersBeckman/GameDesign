@@ -60,8 +60,6 @@ export const PRESTIGE_BAR = [
   { stat: 'season', goal: 4,   name: 'Turn 4 seasons in one garden' },
   { stat: 'firstSet', goal: 12, name: 'Earn 2 stars or more in the first 12 trials' },
 ];
-// TEMPORARY: shows the "Test prestige" button. Set to false (or delete it) when testing is done.
-export const TEST_PRESTIGE = true;
 
 // Picked one at a time each time the season turns. They last for the run.
 export const BOONS = {
