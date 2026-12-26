@@ -1,9 +1,19 @@
-// Renders the app icons from the game's own models: node tools/icon.cjs
-const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-const html = `<body style="margin:0"><canvas id=c width=512 height=512></canvas><script type=module>import * as T from '/vendor/three.module.min.js';import {Flower,bakedFlower} from '/js/flowers.js';
-const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(512,512,false);const s=new T.Scene(),k=document.createElement('canvas');k.width=k.height=256;const x=k.getContext('2d'),g=x.createRadialGradient(128,140,10,128,128,190);g.addColorStop(0,'#f3b9a0');g.addColorStop(.28,'#f2cdb4');g.addColorStop(.65,'#f4e4cc');g.addColorStop(1,'#f1e3cb');x.fillStyle=g;x.fillRect(0,0,256,256);const bg=new T.CanvasTexture(k);bg.colorSpace=T.SRGBColorSpace;s.background=bg;
-s.add(new T.HemisphereLight(0xffffff,0xe6d6c4,2.1));const l=new T.DirectionalLight(0xfff0e0,1.3);l.position.set(-2,4,3);s.add(l);const f=new Flower('lotus');f.setOpen(.92);f.head.position.set(0,0,0);s.add(f.head);const cam=new T.PerspectiveCamera(26,1,.1,20);cam.position.set(0,1.45,1.95);cam.lookAt(0,.1,0);r.render(s,cam);document.title='ok'</script>`;
-(async () => { const srv = http.createServer((q, r) => { if (q.url === '/') { r.setHeader('content-type', 'text/html'); return r.end(html); } fs.readFile(path.join(root, q.url), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': 'text/javascript' }); r.end(b || ''); }); }); await new Promise(k => srv.listen(0, k));
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage(); p.on('pageerror', e => console.log(e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => document.title === 'ok');
-  for (const n of [180, 192, 512]) { const d = await p.evaluate(n => { const k = document.createElement('canvas'); k.width = k.height = n; k.getContext('2d').drawImage(c, 0, 0, n, n); return k.toDataURL('image/png'); }, n); fs.writeFileSync(path.join(root, `assets/icon-${n}.png`), Buffer.from(d.split(',')[1], 'base64')); }
-  await b.close(); srv.close(); })();
+// Draws the app icons, an inked lotus on muted paper: node tools/icon.cjs
+const { chromium } = require('playwright'), path = require('path'), root = path.join(__dirname, '..');
+const petal = (a, len, w, fill, y = 318) => `<g transform="translate(256 ${y}) rotate(${a})"><path d="M0 0C${-w} ${-len * .3} ${-w * .95} ${-len * .68} 0 ${-len}C${w * .95} ${-len * .68} ${w} ${-len * .3} 0 0Z" fill="${fill}"/><path d="M0 ${-len * .2}C${w * .12} ${-len * .4} ${-w * .08} ${-len * .55} 0 ${-len * .78}" fill="none" stroke-width="3" opacity=".55"/></g>`;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+<defs><radialGradient id="p" cx=".5" cy=".46" r=".75"><stop offset="0" stop-color="#d3c2a6"/><stop offset="1" stop-color="#bba88a"/></radialGradient>
+<filter id="w" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="46"/><feGaussianBlur stdDeviation="1.5"/></filter>
+<filter id="h" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".025" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>
+<filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .18 0 0 0 .35 -.08"/></filter></defs>
+<rect width="512" height="512" fill="url(#p)"/>
+<g filter="url(#w)"><ellipse cx="256" cy="250" rx="166" ry="142" fill="#a8705f" opacity=".3"/><ellipse cx="246" cy="258" rx="122" ry="100" fill="#a8705f" opacity=".2"/></g>
+<g filter="url(#h)" stroke="#40342b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+${petal(-74, 170, 40, '#a87870')}${petal(74, 170, 40, '#a87870')}${petal(-48, 186, 46, '#b38379')}${petal(48, 186, 46, '#b38379')}${petal(-23, 200, 48, '#bd9085')}${petal(23, 200, 48, '#bd9085')}${petal(0, 206, 50, '#c79d90')}${petal(-34, 126, 38, '#c39789')}${petal(34, 126, 38, '#c39789')}${petal(0, 132, 42, '#d0aa9b')}
+<g fill="none" stroke-width="5"><path d="M112 352C160 334 206 368 256 350S350 336 402 354"/><path d="M160 384C200 372 230 394 268 382S330 374 356 384" opacity=".7"/></g></g>
+<rect width="512" height="512" filter="url(#g)" opacity=".5"/></svg>`;
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage();
+  for (const n of [180, 192, 512]) { await p.setViewportSize({ width: n, height: n }); await p.setContent(`<body style="margin:0;overflow:hidden">${svg}`); await p.screenshot({ path: path.join(root, `assets/icon-${n}.png`) }); }
+  await b.close();
+})();
