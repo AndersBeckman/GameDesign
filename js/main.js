@@ -313,7 +313,7 @@ function pause() {
   const have = Object.keys(S.boons);
   openSheet('Paused', `<p>${S.isle ? `${ISLES[S.isle - 1].name}: ${ISLES[S.isle - 1].text}` : MODES[S.mode].name + '.'} Your garden is saved, so you can come back any time.</p>${weatherHtml(S)}` + (have.length ? '<div class="rows">' + have.map(id => rowHtml({ pic: icon(BOONS[id].icon), name: BOONS[id].name, text: BOONS[id].text, side: S.boons[id] > 1 ? '×' + S.boons[id] : '' })).join('') + '</div>' : S.mode === 'trials' ? '' : `<p>You have no boons yet. The first comes when ${S.isle ? 'you open 8 flowers' : 'the season turns'}.</p>`) + `<div class="rows" style="margin-top:9px">${rowHtml({ pic: icon('sound'), name: 'Sound', text: 'Music, chimes and vibration', side: `<button class="buy" data-s>${me().sound ? 'On' : 'Off'}</button>` })}${rowHtml({ pic: icon('help'), name: 'How to play', text: 'Rules in one page', tag: 'button', attr: 'data-h' })}${rowHtml({ pic: icon('undo'), name: 'Start over', text: 'Give up this garden and plant a new one', side: '<button class="buy" data-r>Restart</button>' })}</div>`,
     { foot: [['Home', goHome], ['Keep playing', closeSheet, true]], onBody: e => {
-      if (e.target.closest('[data-s]')) { me().sound = !me().sound; setSound(me().sound); store.save(); e.target.textContent = me().sound ? 'On' : 'Off'; }
+      if (e.target.closest('[data-s]')) { me().sound = !me().sound; setSound(me().sound); unlock(); store.save(); e.target.textContent = me().sound ? 'On' : 'Off'; }
       else if (e.target.closest('[data-h]')) help();
       else if (e.target.closest('[data-r]')) { const b = e.target; if (b.dataset.sure || S.turn < 3 || S.mode === 'trials') begin(S.mode, S.trial, S.isle); else { b.dataset.sure = 1; b.textContent = 'Sure?'; } }
     } });

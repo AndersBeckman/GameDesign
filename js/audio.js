@@ -7,9 +7,24 @@ function note(f, t = 0, dur = .9, vol = .16, type = 'sine') {
   o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .012); g.gain.exponentialRampToValueAtTime(.0001, s + dur);
   o.connect(g).connect(out); o.start(s); o.stop(s + dur + .05);
 }
+// An iPhone on silent mutes web sound unless the page says it plays media. With sound switched off we step back, so other apps' music can play.
+let silent;
+function session() {
+  const s = navigator.audioSession;
+  if (s) { try { s.type = on ? 'playback' : 'ambient'; } catch { /* older browser */ } return; }
+  // Before iOS 17: a silent looping clip has the same effect.
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return;
+  if (!silent) { const n = 4000, b = new Uint8Array(44 + n).fill(128), d = new DataView(b.buffer), w = (at, t) => [...t].forEach((c, i) => { b[at + i] = c.charCodeAt(0); }); w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true); silent = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); silent.loop = true; }
+  if (on && !document.hidden) { if (silent.paused) silent.play().catch(() => { }); } else silent.pause();
+}
+globalThis.document?.addEventListener('visibilitychange', () => { // no sound from the background
+  if (!ctx) return; if (document.hidden) { ctx.suspend(); silent?.pause(); } else if (on) { ctx.resume().catch(() => { }); session(); }
+});
 /** Browsers only allow sound after a touch, so call this from one. */
 export function unlock() {
   try {
+    if (!on) return;
+    session();
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = .8;
       const d = ctx.createDelay(), f = ctx.createGain(); d.delayTime.value = .27; f.gain.value = .32; out.connect(ctx.destination); out.connect(d); d.connect(f); f.connect(d); f.connect(ctx.destination);
@@ -19,7 +34,7 @@ export function unlock() {
     if (ctx.state !== 'running') ctx.resume();
   } catch { /* the game is fine without sound */ }
 }
-export const setSound = v => { on = v; };
+export const setSound = v => { on = v; if (ctx) { session(); if (on) ctx.resume().catch(() => { }); else ctx.suspend(); } };
 const buzz = p => { try { if (on) navigator.vibrate?.(p); } catch { /* not supported */ } };
 export const play = {
   tap: () => note(hz(5), 0, .12, .05, 'triangle'),
