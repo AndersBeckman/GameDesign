@@ -33,7 +33,7 @@ test('phone playthrough', async t => {
       const p = await open(); await p.click('[data-m=endless]');
       for (let i = 0; i < 12 && !(await st(p, () => __garden.S.over)); i++) { await p.click('#go'); await idle(p); }
       await p.waitForSelector('.sum'); await st(p, () => { const k = 'sg3-profile', v = JSON.parse(localStorage[k]); v.earned = 100; localStorage[k] = JSON.stringify(v); }); await p.reload(); await p.waitForFunction(() => window.__garden);
-      await p.click('#openShed'); await p.click('[data-u=petals]'); await p.click('#sheetFoot .main'); await p.click('[data-m=endless]'); assert.equal(await st(p, () => __garden.S.lives), 4); assert.deepEqual(p.errs, []);
+      await p.click('#openShed'); assert.equal(await p.locator('#sheetBody .row .pic svg:has(path, circle)').count(), await p.locator('#sheetBody .row').count(), 'every upgrade has an icon'); await p.click('[data-u=petals]'); await p.click('#sheetFoot .main'); await p.click('[data-m=endless]'); assert.equal(await st(p, () => __garden.S.lives), 4); assert.deepEqual(p.errs, []);
     });
     add('seasons, boons, daily, trials, book, on a small phone', async () => {
       const p = await open({ viewport: { width: 360, height: 640 } }); await p.click('[data-m=trials]'); await p.click('[data-t="0"]'); await p.waitForTimeout(500);
