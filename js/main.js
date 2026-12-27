@@ -160,15 +160,22 @@ function aimAt(n) {
   const last = S.path[S.path.length - 1];
   let bad = E.trace(S, n);
   if (bad && E.dist(last, n) === 1 && !E.growProblem(S, last, n)) { growTo(last, n); bad = E.trace(S, n); }
-  if (bad) return bad;
+  if (bad) return partWay(n) ? '' : bad;
   play.trace(S.path.length); const k = buds(S.path);
   msg = k > 1 ? `${k} buds in one spark!` : k ? 'In reach!' : half(S.path) ? 'Now carry on to its twin. They open together.' : S.path.length > 1 ? 'Each root the spark crosses grows thicker and cheaper.' : 'Drag to grow roots. Tap to aim the spark.';
   return '';
 }
+/** Out of reach: spark as much of the way as the energy allows, unless that would give up a bud. Unfired roots only wither. */
+function partWay(n) {
+  const before = [...S.path], had = buds(before);
+  if (!E.aimToward(S, n)) return false;
+  if (buds(S.path) < had) { S.path = before; return false; }
+  play.trace(S.path.length); msg = 'Too far for now. Spark part of the way to thicken these roots.'; return true;
+}
 /** After a drag, aim along what was drawn, unless that would give up a bud the spark already reaches. */
 function aimAfterDrag(n) {
   const before = [...S.path], had = buds(before), left = E.rootLimit(S) - S.added.length;
-  if (E.trace(S, n)) { S.path = before; if (!msg.startsWith('Roots')) msg = 'Grown. The spark can’t get that far yet.'; return; }
+  if (E.trace(S, n)) { S.path = before; if (partWay(n)) return; if (!msg.startsWith('Roots')) msg = 'Grown. The spark can’t get that far yet.'; return; }
   const now = buds(S.path); if (now < had) { S.path = before; msg = left ? `${left} more root${left > 1 ? 's' : ''} this turn.` : 'Grown. The spark keeps its aim.'; return; }
   msg = now > 1 ? `${now} buds in one spark!` : now ? 'In reach!' : half(S.path) ? 'Now carry on to its twin. They open together.' : left ? `${left} more root${left > 1 ? 's' : ''} this turn.` : 'Spark it now to thicken these roots.';
 }

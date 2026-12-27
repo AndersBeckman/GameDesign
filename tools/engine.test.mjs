@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as E from '../js/engine.js'; import { BOONS, COMMON, ISLES, FLOWERS, TRIALS, FIRST_SET } from '../js/data.js'; import { playTurn } from './bot.mjs';
+import * as E from '../js/engine.js'; import { BOONS, COMMON, ISLES, FLOWERS, TRIALS, FIRST_SET } from '../js/data.js'; import { playTurn, plan } from './bot.mjs';
 const o = E.from5, K = (a, b) => E.key(o(a), o(b));
 const run = (o = {}, m = 'zen') => { const S = E.newRun(m, o); S.buds = []; S.dew = []; return S; };
 const bud = (S, n, type, t = 3) => { const b = { id: S.nid++, n, type, t, need: type === 'rose' ? 2 : 1 }; S.buds.push(b); return b; };
@@ -18,6 +18,23 @@ test('undoing a root trims the route that used it', () => {
 test('crossing thickens, idling thins', () => {
   const S = run(); E.grow(S, o(22), o(17)); E.trace(S, o(17)); E.endTurn(S); assert.equal(S.links[K(17, 22)].l, 2);
   E.endTurn(S); E.endTurn(S); assert.equal(S.links[K(17, 22)].l, 1); E.endTurn(S); E.endTurn(S); assert.equal(S.links[K(17, 22)], undefined);
+});
+test('out of reach: the spark goes part of the way', () => {
+  const S = run(); S.links = { [K(17, 22)]: { l: 1, idle: 0 }, [K(12, 17)]: { l: 1, idle: 0 }, [K(7, 12)]: { l: 1, idle: 0 } };
+  assert.equal(E.aimToward(S, o(7)), true); assert.deepEqual(S.path, [22, 17, 12].map(o)); assert.equal(E.aimToward(S, o(0)), false); assert.deepEqual(S.path, [22, 17, 12].map(o));
+});
+test('every trial ends for a player who only drags towards one bud at a time', () => {
+  for (const [trial] of TRIALS.entries()) for (const pick of [0, -1]) {
+    const S = E.newRun('trials', { trial });
+    while (!S.over && S.turn < 40) {
+      const n = S.buds.at(pick).n, p = plan(S, n);
+      for (let i = 1; i < p.length; i++) E.grow(S, p[i - 1], p[i]);
+      const end = p.findLast((m, i) => !i || p.slice(1, i + 1).every((x, j) => S.links[E.key(p[j], x)]));
+      if (E.trace(S, end)) E.aimToward(S, end);
+      E.endTurn(S);
+    }
+    assert.ok(S.won, TRIALS[trial].name);
+  }
 });
 test('energy, dew refill', () => {
   const S = run(); S.links = { [K(17, 22)]: { l: 1, idle: 0 }, [K(12, 17)]: { l: 1, idle: 0 }, [K(7, 12)]: { l: 1, idle: 0 } };

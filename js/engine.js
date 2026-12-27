@@ -196,6 +196,24 @@ export function trace(S, n) {
   if (best) { S.path = best; return ''; }
   return connected(S, n) ? (S.tired?.length ? 'Can’t get there: too far, or the roots are still resting.' : 'Not enough energy to get there.') : 'No roots lead there yet.';
 }
+/** Aim as far towards n as the energy goes, so an out-of-reach bud still gets thicker roots. False if the spark can't leave the heart. */
+export function aimToward(S, n) {
+  const cost = Object.fromEntries(S.hearts.map(h => [h, 0])), from = {}, todo = new Set(S.hearts);
+  while (todo.size) { // cheapest route, whatever it costs
+    const u = [...todo].reduce((a, b) => cost[b] < cost[a] ? b : a);
+    todo.delete(u); if (u === n) break;
+    for (const v of neighbors(S, u)) {
+      const k = key(u, v); if (isTired(S, k)) continue;
+      const c = cost[u] + linkCost(S.links[k], S) + (quietAwake(S, v) ? QUIET_COST : 0);
+      if (!(cost[v] <= c)) { cost[v] = c; from[v] = u; todo.add(v); }
+    }
+  }
+  if (!(n in from)) return false;
+  const path = [n]; while (path[0] in from) path.unshift(from[path[0]]);
+  while (energyLeft(S, path) < 0) path.pop();
+  if (path.length < 2) return false;
+  S.path = path; return true;
+}
 function connected(S, target) {
   const seen = new Set(S.hearts), q = [...S.hearts];
   while (q.length) for (const n of neighbors(S, q.pop())) if (!seen.has(n)) { seen.add(n); q.push(n); }
