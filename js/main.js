@@ -1,5 +1,5 @@
 import * as E from './engine.js';
-import { FLOWERS, BOONS, POWERS, UPGRADES, MILESTONES, MODES, SEASONS, WEATHER, TRIALS, COMMON, ISLES, PERKS, PRESTIGE_BAR, FIRST_SET } from './data.js';
+import { FLOWERS, BOONS, POWERS, UPGRADES, MILESTONES, MODES, SEASONS, WEATHER, TRIALS, COMMON, ISLES, PERKS, PRESTIGE_BAR, FIRST_SET, UNDER_NECTAR } from './data.js';
 import { createScene, calm } from './scene.js';
 import * as store from './store.js';
 import { play, unlock, setSound } from './audio.js';
@@ -36,13 +36,21 @@ const earn = n => { me().earned += n; };
 const toasts = [];
 function toast(title, sub = '') { toasts.push([title, sub]); if (toasts.length === 1) nextToast(); }
 function nextToast() { const [a, b] = toasts[0], t = $('toast'); t.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; t.append(s); } t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); setTimeout(() => { toasts.shift(); if (toasts.length) nextToast(); }, 350); }, 2300); }
+/** Nectar for each turn under par, once: `under` remembers how many turns of each trial were paid for. */
+function payUnder(i, t) {
+  const n = E.underPar(i, t) - (me().under[i] || 0); if (n <= 0) return;
+  me().under[i] = E.underPar(i, t); earn(n * UNDER_NECTAR); toast(`${TRIALS[i].name}: ${me().under[i]} under par`, `+${n * UNDER_NECTAR} nectar`);
+}
+const charges = () => MILESTONES.filter(m => m.charge && me().done.includes(m.id)).map(m => m.charge);
 function checkMilestones() {
   me().stats.kinds = COMMON.filter(f => me().seen[f]).length; me().stats.isles = Object.keys(me().isles).length;
   me().stats.firstSet = Object.entries(me().best.trials).filter(([i, t]) => i < FIRST_SET && E.trialStars(+i, t) >= 2).length;
   me().stats.stars = Object.entries(me().best.trials).reduce((s, [i, t]) => s + E.trialStars(+i, t), 0);
+  me().stats.under = Object.entries(me().best.trials).filter(([i, t]) => E.underPar(+i, t)).length;
+  for (const [i, t] of Object.entries(me().best.trials)) payUnder(+i, t); // also pays for pars beaten before this reward existed
   for (const m of MILESTONES) if (!me().done.includes(m.id) && (me().stats[m.stat] || 0) >= m.goal) {
     me().done.push(m.id); earn(m.nectar);
-    toast(m.name, (m.flower ? FLOWERS[m.flower].name + ' can now grow. ' : '') + `+${m.nectar} nectar`);
+    toast(m.name, (m.flower ? FLOWERS[m.flower].name + ' can now grow. ' : '') + (m.charge ? `Gardens start with 1 more ${POWERS[m.charge].name.toLowerCase()} charge. ` : '') + `+${m.nectar} nectar`);
     if (m.flower && S && !S.over && (S.mode === 'endless' || S.mode === 'zen') && !S.flowers.includes(m.flower)) S.flowers.push(m.flower);
   }
   store.save();
@@ -52,7 +60,7 @@ function checkMilestones() {
 function begin(mode, trial = 0, isle = 0) {
   const now = new Date();
   const seed = mode === 'daily' ? E.daySeed(now) : (Math.random() * 2 ** 31) | 0;
-  S = E.newRun(mode, { seed, trial, isle, perks: me().p, flowers: mode === 'daily' ? COMMON : store.unlocked(), upgrades: me().up });
+  S = E.newRun(mode, { seed, trial, isle, perks: me().p, charges: charges(), flowers: mode === 'daily' ? COMMON : store.unlocked(), upgrades: me().up });
   if (mode === 'daily') S.day = E.dayKey(now);
   enter();
 }
@@ -238,7 +246,7 @@ function finish(run) {
   const again = () => run.mode === 'trials' ? begin('trials', run.trial) : begin(run.mode, 0, run.isle);
   if (run.mode === 'trials') {
     const t = run.turn - 1; play.season(); world.celebrate();
-    openSheet(TRIALS[run.trial].name, `<div class="cells" style="margin:8px 0">${[1, 2, 3].map(i => `<div style="text-align:center;font-size:44px" class="${i <= run.stars ? 'stars' : 'off'}">${icon('star')}</div>`).join('')}</div><p style="text-align:center">Opened in ${t} turn${t > 1 ? 's' : ''}. Three stars: ${TRIALS[run.trial].par}.</p>`,
+    openSheet(TRIALS[run.trial].name, `<div class="cells" style="margin:8px 0">${[1, 2, 3].map(i => `<div style="text-align:center;font-size:44px" class="${i <= run.stars ? 'stars' : 'off'}">${icon('star')}</div>`).join('')}</div><p style="text-align:center">Opened in ${t} turn${t > 1 ? 's' : ''}. Three stars: ${TRIALS[run.trial].par}.</p>${E.underPar(run.trial, t) ? `<p class="beat">${E.underPar(run.trial, t)} under par!</p>` : ''}`,
       { close: false, foot: [['Trials', () => { goHome(); trials(); }], ['Again', again, run.stars < 3], ...(run.trial < (moreTrials() ? TRIALS.length : FIRST_SET) - 1 ? [['Next', () => begin('trials', run.trial + 1), run.stars === 3]] : [])] });
     return;
   }
@@ -256,7 +264,7 @@ function shed() {
     { foot: [['Close', closeSheet, true]], onBody: e => { const b = e.target.closest('[data-u]'); if (!b || b.disabled) return; const id = b.dataset.u, n = me().up[id] || 0; if (UPGRADES[id].cost[n] > store.nectar()) return; me().up[id] = n + 1; unlock(); play.bloom(2); store.save(); home(); shed(); } });
 }
 function goals() {
-  openSheet('Milestones', '<div class="rows">' + MILESTONES.map(m => { const v = Math.min(m.goal, me().stats[m.stat] || 0), d = me().done.includes(m.id); const what = { blooms: `Open ${m.goal} flowers`, combo: 'Reach them with a single spark', season: 'In Four Seasons', dew: 'Pass sparks through dew', stars: 'In Trials', dailies: 'One per day counts', kinds: 'Open each kind once', isles: 'In the Archipelago' }[m.stat]; return rowHtml({ pic: icon(d ? 'check' : m.flower ? 'sprout' : 'flag'), cls: d ? 'done' : '', name: m.name, text: what + (m.flower ? `. Unlocks ${FLOWERS[m.flower].name}` : ''), side: d ? 'Done' : `+${m.nectar}`, extra: d ? '' : `<span class="bar" style="display:block" role="img" aria-label="${v} of ${m.goal}"><i style="width:${v / m.goal * 100}%"></i></span>` }); }).join('') + '</div>', { foot: [['Close', closeSheet, true]] });
+  openSheet('Milestones', '<div class="rows">' + MILESTONES.map(m => { const v = Math.min(m.goal, me().stats[m.stat] || 0), d = me().done.includes(m.id); const what = { blooms: `Open ${m.goal} flowers`, combo: 'Reach them with a single spark', season: 'In Four Seasons', dew: 'Pass sparks through dew', stars: 'In Trials', under: `Beat par in ${m.goal} trial${m.goal > 1 ? 's' : ''}`, dailies: 'One per day counts', kinds: 'Open each kind once', isles: 'In the Archipelago' }[m.stat]; return rowHtml({ pic: icon(d ? 'check' : m.flower ? 'sprout' : 'flag'), cls: d ? 'done' : '', name: m.name, text: what + (m.charge ? `. Every garden starts with 1 more ${POWERS[m.charge].name.toLowerCase()} charge, for good` : '') + (m.flower ? `. Unlocks ${FLOWERS[m.flower].name}` : ''), side: d ? 'Done' : `+${m.nectar}`, extra: d ? '' : `<span class="bar" style="display:block" role="img" aria-label="${v} of ${m.goal}"><i style="width:${v / m.goal * 100}%"></i></span>` }); }).join('') + '</div>', { foot: [['Close', closeSheet, true]] });
 }
 function book() {
   let pics = {}; try { pics = world.portraits(Object.keys(FLOWERS)); } catch { /* icons instead */ }
@@ -271,7 +279,7 @@ function help() {
     <h3>Buds</h3><p>Press and hold any flower to see its name and what it does. The number is the turns a bud has left. When it runs out the bud wilts and the heart loses a petal. Open several flowers with one spark and the second counts double, the third triple. Four blooming turns in a row earn a free power.</p>
     <h3>Dew</h3><p>A spark that passes a dewdrop gains 2 energy on the way.</p>
     <h3>Powers</h3><p>Water gives one bud 3 more turns. Sun makes every root cost 1 energy for a turn. Seeds sends roots all the way to a bud you tap. You gain one of each when the season turns, up to 3.</p>
-    <h3>Seasons</h3><p>As flowers open the season turns. The garden grows after the first one. You pick a boon and gain powers, but more buds and stones appear. From the second year every season also brings weather, such as a drought or a gale. Later years bring more at once, and flowers are worth more while it lasts. From the fourth year the heart slowly tires, so see how far you can get.</p>
+    <h3>Seasons</h3><p>As flowers open the season turns. The garden grows after the first one. You pick a boon and gain powers, but more buds and stones appear. From the second year every season also brings weather, such as a drought or a gale. Later years bring more at once, and flowers are worth more while it lasts. From the third year the heart slowly tires, and from the fourth new buds wait less, so see how far you can get.</p>
     <h3>The Archipelago</h3><p>Once you have mastered the garden you can prestige. Your nectar and greenhouse start over. In return you gain a lasting perk and passage to a new island with its own rule. Win there to prestige again.</p></div>
     ${S ? '' : `<h3 class="part">Move your progress</h3><p class="soft">Copy this code, then paste it into the game on another device or address. Unfinished gardens stay behind.</p><div class="move"><button data-copy>Copy my code</button><textarea id="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Progress code" placeholder="Paste a code here"></textarea><button data-load>Load pasted code</button><p id="moved" role="status"></p></div>`}`, { foot: [['Got it', closeSheet, true]], onBody: async e => {
       const b = e.target.closest('button'), t = $('code'); if (!b || !t) return; const say = m => { $('moved').textContent = m; };
@@ -281,9 +289,9 @@ function help() {
 }
 const moreTrials = () => (me().stats.firstSet || 0) >= FIRST_SET;
 function trials() {
-  const open = moreTrials(), cell = (t, i) => { const b = me().best.trials[i], s = b ? E.trialStars(i, b) : 0, no = i >= FIRST_SET && !open; return `<button data-t="${i}" ${no ? 'disabled' : ''} aria-label="${t.name}, ${no ? 'locked' : s + ' of 3 stars'}">${t.name}<span class="stars">${no ? icon('lock') : [1, 2, 3].map(k => `<span class="${k <= s ? '' : 'off'}">${icon('star')}</span>`).join('')}</span></button>`; }, all = TRIALS.map(cell);
+  const open = moreTrials(), cell = (t, i) => { const b = me().best.trials[i], s = b ? E.trialStars(i, b) : 0, no = i >= FIRST_SET && !open; return `<button data-t="${i}" ${no ? 'disabled' : ''} aria-label="${t.name}, ${no ? 'locked' : s + ' of 3 stars' + (E.underPar(i, b) ? `, ${E.underPar(i, b)} under par` : '')}">${t.name}<span class="stars">${no ? icon('lock') : [1, 2, 3].map(k => `<span class="${k <= s ? '' : 'off'}">${icon('star')}</span>`).join('')}</span>${E.underPar(i, b) ? `<span class="under">${E.underPar(i, b)} under</span>` : ''}</button>`; }, all = TRIALS.map(cell);
   const n = me().stats.firstSet || 0;
-  openSheet('Trials', `<p>${MODES.trials.text} Nothing wilts here.</p><div class="cells">${all.slice(0, FIRST_SET).join('')}</div><h3 class="part">Harder trials</h3><p class="soft">${open ? 'Bigger tangles. Par is tight.' : `Opens when the first ${FIRST_SET} all have 2 stars or more: ${n} of ${FIRST_SET} so far.`}</p><div class="cells">${all.slice(FIRST_SET).join('')}</div>`,
+  openSheet('Trials', `<p>${MODES.trials.text} Nothing wilts here. Some pars can be beaten: each turn under pays ${UNDER_NECTAR} nectar, once.</p><div class="cells">${all.slice(0, FIRST_SET).join('')}</div><h3 class="part">Harder trials</h3><p class="soft">${open ? 'Bigger tangles. Par is tight.' : `Opens when the first ${FIRST_SET} all have 2 stars or more: ${n} of ${FIRST_SET} so far.`}</p><div class="cells">${all.slice(FIRST_SET).join('')}</div>`,
     { foot: [['Close', closeSheet]], onBody: e => { const b = e.target.closest('[data-t]'); if (b && !b.disabled) { unlock(); play.tap(); begin('trials', +b.dataset.t); } } });
 }
 

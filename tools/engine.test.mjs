@@ -170,3 +170,9 @@ test('second look swaps the offer for boons not just shown, as often as was boug
 test('a saved run from before the new upgrades still plays', () => {
   const S = E.newRun('endless', { seed: 3 }); delete S.pond; delete S.rerolls; for (let i = 0; i < 12 && !S.over; i++) playTurn(S, () => .4); assert.ok(S.turn > 3); assert.equal(E.reroll(S), false);
 });
+
+test('beating par: turns under, and lasting charges everywhere but Daily and Trials', () => {
+  const long = TRIALS.findIndex(t => t.name === 'Long night'); assert.deepEqual([8, 9, 10, 11, 0, undefined].map(t => E.underPar(long, t)), [2, 1, 0, 0, 0, 0]); assert.equal(E.underPar(99, 1), 0);
+  const p = m => E.newRun(m, { isle: 1, charges: ['water', 'sun'] }).powers; for (const m of ['endless', 'zen', 'isle']) assert.deepEqual(p(m), { water: 2, sun: 2, seeds: 1 });
+  assert.deepEqual(p('daily'), { water: 1, sun: 1, seeds: 1 }); assert.deepEqual(p('trials'), { water: 0, sun: 0, seeds: 0 });
+});

@@ -1,4 +1,4 @@
-// Plays the real page with real touches: node --test tools/play.test.cjs (CASE=0..7 runs one case)
+// Plays the real page with real touches: node --test tools/play.test.cjs (CASE=0..8 runs one case)
 const test = require('node:test'), assert = require('node:assert/strict'), { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const o = n => (Math.floor(n / 5) + 1) * 7 + n % 5 + 1, K = (a, b) => [o(a), o(b)].sort((x, y) => x - y).join('-'); // old 5x7 numbering -> board
 const root = path.join(__dirname, '..'), types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -62,6 +62,16 @@ test('phone playthrough', async t => {
       await put(11, 300, 4); await p.reload(); await p.waitForFunction(() => window.__garden); await p.click('[data-m=trials]'); assert.equal(await p.isDisabled('[data-t="12"]'), true); await p.click('#sheetFoot button'); await p.click('[data-m=isle]'); assert.equal(await p.locator('#sheetFoot button').count(), 1); assert.equal(await p.locator('[data-i]').count(), 0); await p.click('#sheetFoot .main');
       await put(12, 300, 4); await p.reload(); await p.waitForFunction(() => window.__garden); await p.click('[data-m=trials]'); await p.click('[data-t="12"]'); assert.equal(await st(p, () => __garden.S.trial), 12); await p.click('#menu'); await p.click('#sheetFoot button');
       await p.click('[data-m=isle]'); await p.click('#sheetFoot .main'); await p.click('#sheetFoot .main'); const v = await st(p, () => JSON.parse(localStorage['sg3-profile'])); assert.equal(v.p, 1); assert.deepEqual(v.up, {}); assert.equal(v.earned, 0); assert.equal(await p.textContent('#sheetFoot .main'), 'Set sail'); assert.deepEqual(p.errs, []);
+    });
+    add('beating par pays once, also for older records, and starts gardens with an extra charge', async () => {
+      const p = await open({ viewport: { width: 360, height: 640 } }), prof = () => st(p, () => JSON.parse(localStorage['sg3-profile']));
+      await st(p, () => { localStorage['sg3-profile'] = JSON.stringify({ v: 1, eco: 2, taught: true, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: { 11: 9 } } }); });
+      await p.reload(); await p.waitForFunction(() => window.__garden); let v = await prof(); assert.equal(v.earned, 15 + 40); assert.deepEqual(v.under, { 11: 1 }); assert.ok(v.done.includes('u1'));
+      await p.reload(); await p.waitForFunction(() => window.__garden); assert.equal((await prof()).earned, 55, 'paid once');
+      await p.click('[data-m=endless]'); assert.deepEqual(await st(p, () => __garden.S.powers), { water: 2, sun: 1, seeds: 1 }); await p.click('#menu'); await p.click('#sheetFoot button');
+      await p.click('[data-m=trials]'); assert.equal(await p.textContent('[data-t="11"] .under'), '1 under'); if (process.env.SHOT) { await st(p, () => { document.getElementById('toast').style.display = 'none'; }); await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT }); }
+      await p.click('[data-t="11"]'); await st(p, () => { const S = __garden.S; S.turn = 8; S.buds.length = 1; Object.assign(S.buds[0], { n: 31, need: 1 }); S.links['31-38'] = { l: 3, idle: 0 }; S.path = [38, 31]; __garden.draw(); });
+      await p.click('#go'); await p.waitForSelector('.beat'); assert.match(await p.textContent('.beat'), /2 under par/); assert.equal((await prof()).earned, 70, 'only the extra turn is paid'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '2.png' }); assert.deepEqual(p.errs, []);
     });
     add('islands 1 to 4 play', async () => {
       const p = await open({ viewport: { width: 360, height: 640 } }); const at = async i => { await st(p, i => { localStorage['sg3-profile'] = JSON.stringify({ v: 1, p: i, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, isles: {} }); delete localStorage['sg3-runs']; }, i); await p.reload(); await p.waitForFunction(() => window.__garden); await p.click('[data-m=isle]'); await p.click(`[data-i="${i}"]`); await p.click('#sheetFoot .main'); };

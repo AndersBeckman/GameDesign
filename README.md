@@ -21,6 +21,7 @@ When you change files, raise `CACHE` in `sw.js`.
 - The bar for the first prestige is `PRESTIGE_BAR` in `js/data.js`. Each later prestige needs the newest island won.
 - Four Seasons gets harder by year: weather from the second, a tiring heart from the third, hastier buds from the fourth. `node tools/expert.mjs` plays it as a strong player; `tools/late.mjs` as an average one.
 - When a greenhouse price changes, keep the old one in `OLD_COST` so existing saves are paid the difference.
+- Beating a trial's par pays nectar once per turn under (`under` in the profile) and unlocks lasting power charges. `node tools/under.mjs <trial>` looks for a way to beat a par.
 - A prestige resets nectar and greenhouse upgrades, and grants the next entry in `PERKS` and `ISLES`.
 - `node tools/isles.mjs` reports how often a careful and a careless bot win each island.
 
