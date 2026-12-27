@@ -47,7 +47,7 @@ export const hasty = S => Math.max(0, year(S) - 3);
 /** How many kinds of weather a season brings: one in the second year, two from the third, three from halfway through it. */
 export const weathers = S => S.mode !== 'endless' || S.stage < 4 ? 0 : S.stage < 8 ? 1 : S.stage < 10 ? 2 : 3;
 
-export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'], upgrades = {}, trial = 0, isle = 0, perks = 0 } = {}) {
+export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'], upgrades = {}, trial = 0, isle = 0, perks = 0, charges = [] } = {}) {
   const land = mode === 'isle' ? ISLES[isle - 1] : null;
   if (mode === 'daily' || mode === 'trials') perks = 0;
   const up = mode === 'endless' || mode === 'zen' || land ? upgrades : {}, u = id => up[id] || 0;
@@ -60,6 +60,7 @@ export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'
     powers: { water: tools, sun: tools, seeds: tools }, boons: {}, offer: null,
     added: [], path: [], over: false, won: false, combo: 0, dewDrunk: 0, nid: 1,
   };
+  if (mode !== 'trials' && mode !== 'daily') for (const id of charges) S.powers[id]++; // earned by beating par
   if (mode === 'trials') {
     const t = TRIALS[trial];
     S.hearts = [t.heart]; S.stones = [...t.stones]; S.dew = [...t.dew];
@@ -413,5 +414,7 @@ export function endTurn(S) {
 }
 
 export const trialStars = (trial, turns) => { const p = TRIALS[trial].par; return turns <= p ? 3 : turns <= p + 1 ? 2 : 1; };
+/** Turns under par, or 0. */
+export const underPar = (trial, turns) => TRIALS[trial] && turns > 0 ? Math.max(0, TRIALS[trial].par - turns) : 0;
 export const daySeed = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 export const dayKey = d => String(daySeed(d));

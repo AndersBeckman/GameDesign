@@ -122,6 +122,10 @@ export const MILESTONES = [
   { id: 't12',  stat: 'stars',   goal: 12,  name: 'Earn 12 trial stars', nectar: 40 },
   { id: 't36',  stat: 'stars',   goal: 36,  name: 'Earn 36 trial stars', nectar: 150 },
   { id: 't72',  stat: 'stars',   goal: 72,  name: 'Perfect every trial', nectar: 250 },
+  // Beating par: `charge` is a lasting extra charge of that power at the start of every garden, kept through a prestige.
+  { id: 'u1',   stat: 'under',   goal: 1,   name: 'Under par',         nectar: 40, charge: 'water' },
+  { id: 'u3',   stat: 'under',   goal: 3,   name: 'Under par three times', nectar: 80, charge: 'sun' },
+  { id: 'u5',   stat: 'under',   goal: 5,   name: 'Master of trials',  nectar: 150, charge: 'seeds' },
   { id: 'i1',   stat: 'isles',   goal: 1,   name: 'Win your first island', nectar: 40 },
   { id: 'i7',   stat: 'isles',   goal: 7,   name: 'Win all seven islands', nectar: 300 },
   { id: 'dy5',  stat: 'dailies', goal: 5,   name: 'Play 5 daily gardens', nectar: 50 },
@@ -177,3 +181,4 @@ export const TRIALS = [
   T('Night garden',  12, 'd.s.d #.*.# r...r .#.#. ..H.. *...* d.l.d'),
 ];
 export const FIRST_SET = 12;
+export const UNDER_NECTAR = 15; // for each turn under par, once per trial. tools/under.mjs finds which pars can be beaten.

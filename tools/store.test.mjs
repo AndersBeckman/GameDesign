@@ -23,3 +23,7 @@ test('dearer upgrades never cost an older save its nectar, and the difference is
   const old = P({ earned: 300, up: { petals: 2, tools: 1 } }), now = store.fix(old); // it had paid 180 + 30, so 90 was left
   assert.equal(now.earned - (60 + 280) - 40, 90); assert.deepEqual(store.fix(now), now); assert.deepEqual(old.up, now.up);
 });
+test('par rewards already paid are remembered by both devices and through a prestige', () => {
+  assert.deepEqual(store.merge(P({ under: { 11: 1 } }), P({ under: { 11: 2, 13: 1 } })).under, { 11: 2, 13: 1 }); assert.deepEqual(store.merge(P(), P({ under: { 3: 1 } })).under, { 3: 1 }); assert.deepEqual(store.fix(P()).under, {});
+  store.me.under = { 11: 1 }; store.prestige(); assert.deepEqual(store.me.under, { 11: 1 });
+});

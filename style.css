@@ -141,3 +141,6 @@ h2{font:400 40px/1 Sketch,Georgia,serif;margin-bottom:6px}
 #tags small{position:absolute;left:calc(100% + 2px);top:2px;font-size:14px;line-height:22px;padding:0 5px;border-radius:9px;background:#fbe3b0;color:var(--ink)}
 .move{display:grid;gap:9px}.move textarea{width:100%;border:1.5px solid var(--line);border-radius:16px;background:#fffaf099;color:var(--ink);padding:10px 12px;font:16px/1.3 ui-monospace,monospace;resize:none}.move button{min-height:48px;border:1.5px solid var(--ink);border-radius:20px 24px 18px 22px;background:#fffaf099}
 #score div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}#score span{grid-column:1/-1}#score em{display:inline-flex;gap:3px;margin:1px 0 0 7px;color:var(--rose);font-size:15px}.wx .pic{background:#c9d6dc}
+
+.cells .under{display:block;margin-top:3px;font-size:12px;font-weight:800;color:#4d7a45}
+#sheet .beat{text-align:center;margin-top:6px;font-weight:800;color:#4d7a45}
