@@ -12,3 +12,14 @@ test('installs from a sub-folder, takes a progress code, works offline', { timeo
   await c.setOffline(true); srv.close(); srv.closeAllConnections(); await p.reload(); await p.waitForFunction(() => window.__garden); await p.click('[data-m=endless]'); assert.equal(await p.evaluate(() => __garden.S.baseEnergy), 10); assert.equal(await p.evaluate(() => document.fonts.check('20px Sketch')), true);
   assert.deepEqual(errs, []); assert.deepEqual(missing, []); await b.close();
 });
+test('an update never mixes old and new files, though the host lets browsers keep files for 10 minutes', { timeout: 45000 }, async () => {
+  // Like GitHub Pages, except main.js has just expired: the old site had no icon names in data.js, the new one does.
+  let updated = false;
+  const srv = http.createServer((q, r) => { const u = q.url.split('?')[0].slice(1) || 'index.html'; fs.readFile(path.join(root, u), (e, b) => {
+    if (u === 'js/data.js' && !updated) b = Buffer.from(String(b).replace(/ icon: '(petal|sun|can|sprout|star|pond|swap)',(?= +cost)/g, ''));
+    r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(u)] || 'text/plain', 'cache-control': `max-age=${u === 'js/main.js' ? 0 : 600}` }); r.end(b || ''); }); });
+  await new Promise(k => srv.listen(0, k)); const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' })).newPage(), icons = async () => { await p.waitForFunction(() => window.__garden); await p.click('#openShed'); return p.locator('#sheetBody .pic svg:has(path, circle)').count(); }; p.setDefaultTimeout(15000);
+  await p.goto(`http://localhost:${srv.address().port}/`); assert.equal(await icons(), 0, 'the old data has no icons'); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller);
+  updated = true; await p.reload(); assert.equal(await icons(), 7, 'the update arrives whole'); await b.close(); srv.close(); srv.closeAllConnections();
+});
