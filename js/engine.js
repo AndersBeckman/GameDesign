@@ -40,8 +40,12 @@ const boon = (S, id) => S.boons[id] || 0;
 const sky = (S, id) => S.weather?.includes(id) ? 1 : 0;
 /** Four Seasons only: 1 for the first four seasons, then 2, 3... */
 export const year = S => S.mode === 'endless' ? 1 + Math.floor(S.stage / 4) : 1;
-/** From the fourth year the heart tires, a little more each year. No garden lasts forever. */
-export const tired = S => Math.max(0, year(S) - 3);
+/** From the third year the heart tires, a little more each year. No garden lasts forever. */
+export const tired = S => Math.max(0, year(S) - 2);
+/** From the fourth year buds wait less and less. Long chains refund their energy, so time is what ends a strong garden. */
+export const hasty = S => Math.max(0, year(S) - 3);
+/** How many kinds of weather a season brings: one in the second year, two from the third, three from halfway through it. */
+export const weathers = S => S.mode !== 'endless' || S.stage < 4 ? 0 : S.stage < 8 ? 1 : S.stage < 10 ? 2 : 3;
 
 export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'], upgrades = {}, trial = 0, isle = 0, perks = 0 } = {}) {
   const land = mode === 'isle' ? ISLES[isle - 1] : null;
@@ -49,7 +53,7 @@ export function newRun(mode, { seed = 1, flowers = ['daisy', 'poppy', 'bluebell'
   const up = mode === 'endless' || mode === 'zen' || land ? upgrades : {}, u = id => up[id] || 0;
   const tools = mode === 'trials' ? 0 : 1 + u('tools');
   const S = {
-    v: 3, streak: 0, nectar: 0, big: mode === 'daily' || !!land, isle, rule: land ? land.rule : '', sunny: false, mode, trial, rng: seed | 0, flowers: land ? land.flowers : flowers, maxCharge: MAX_CHARGE + (perks >= 3 ? 1 : 0), choices: 3 + u('choice'),
+    v: 3, streak: 0, nectar: 0, big: mode === 'daily' || !!land, isle, rule: land ? land.rule : '', sunny: false, mode, trial, rng: seed | 0, flowers: land ? land.flowers : flowers, maxCharge: MAX_CHARGE + (perks >= 3 ? 1 : 0), choices: 3 + u('choice'), pond: u('pond'), rerolls: u('look'),
     hearts: [HEART], links: {}, buds: [], stones: [], dew: [], grown: [],
     bloom: 0, score: 0, wilt: 0, lives: 3 + u('petals') + (perks >= 1 ? 1 : 0), turn: 1, season: 0, stage: 0,
     baseEnergy: 8 + u('spark') + (perks >= 4 ? 1 : 0), bonusEnergy: 0, nextEnergy: 0, bonusRoots: perks >= 2 ? 2 : 0, nextRoots: 0,
@@ -78,7 +82,7 @@ function makeBud(S, n, type) {
   const d = Math.min(...S.hearts.map(h => dist(h, n))), far = d >= 5 ? 2 : d >= 3 ? 1 : 0;
   // From the second year on, buds grow less patient.
   const slack = S.mode === 'isle' ? ISLES[S.isle - 1].turns : 0;
-  const t = Math.max(S.mode === 'endless' && S.stage >= 8 ? 1 : 2, 3 + far + FLOWERS[type].turns + slack + boon(S, 'patience') - sky(S, 'haze') - (S.mode === 'endless' && S.stage >= 3 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 6 ? 1 : 0));
+  const t = Math.max(S.mode === 'endless' && S.stage >= 8 ? 1 : 2, 3 + far + FLOWERS[type].turns + slack + boon(S, 'patience') - sky(S, 'haze') - (S.mode === 'endless' && S.stage >= 3 ? 1 : 0) - (S.mode === 'endless' && S.stage >= 6 ? 1 : 0) - hasty(S));
   return { id: S.nid++, n, type, t, born: S.turn, need: type === 'rose' ? 2 : 1 };
 }
 
@@ -285,16 +289,23 @@ function addStone(S) {
 function changeWeather(S) {
   if (S.brambles?.length) S.stones = S.stones.filter(n => !S.brambles.includes(n));
   const last = S.weather || [], pool = Object.keys(WEATHER).filter(w => !last.includes(w)); S.weather = []; S.brambles = [];
-  for (let i = Math.min(3, year(S) - 1); i > 0 && pool.length; i--) S.weather.push(pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]);
+  for (let i = weathers(S); i > 0 && pool.length; i--) S.weather.push(pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]);
   if (sky(S, 'bramble')) for (let i = 0; i < 3; i++) { const n = addStone(S); if (n !== null) S.brambles.push(n); }
 }
 
-function makeOffer(S) {
+function makeOffer(S, not = []) {
   const ids = Object.keys(BOONS).filter(b => boon(S, b) < BOONS[b].max && !(b === 'mend' && !S.wilt)
     && !(S.rule === 'hebb' && b === 'moth') && !(S.mode === 'zen' && ['mend', 'patience', 'encore', 'moth'].includes(b)));
+  if (ids.some(b => !not.includes(b))) for (const b of not) if (ids.includes(b)) ids.splice(ids.indexOf(b), 1);
   const out = [];
   while (out.length < S.choices && ids.length) out.push(ids.splice(Math.floor(rnd(S) * ids.length), 1)[0]);
   return out;
+}
+/** Second look: swap the boons on offer for ones not shown just now. False if there is nothing else to show. */
+export function reroll(S) {
+  if (!S.offer || !(S.rerolls > 0)) return false;
+  const next = makeOffer(S, S.offer); if (next.every(b => S.offer.includes(b))) return false;
+  S.offer = next; S.rerolls--; return true;
 }
 export function takeBoon(S, id) {
   if (!S.offer?.includes(id)) return false;
@@ -394,7 +405,7 @@ export function endTurn(S) {
     if (!S.offer.length) S.offer = null;
   }
   ev.spawned = spawn(S);
-  if (S.dew.length < 2 && !sky(S, 'drought') && rnd(S) < (boon(S, 'dew') ? .5 : .25)) {
+  if (S.dew.length < 2 + (S.pond || 0) && !sky(S, 'drought') && rnd(S) < (boon(S, 'dew') ? .5 : .25) + .1 * (S.pond || 0)) {
     const spots = free(S);
     if (spots.length) { const n = pick(S, spots); S.dew.push(n); S.grown = S.grown.filter(g => g.n !== n); }
   }

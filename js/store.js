@@ -1,16 +1,19 @@
 // Saves. Local storage always; the artifact's private per-player database too when it is available.
-import { UPGRADES, FLOWERS, ISLES } from './data.js';
+import { UPGRADES, OLD_COST, FLOWERS, ISLES } from './data.js';
 import { migrate } from './engine.js';
 const PK = 'sg3-profile', RK = 'sg3-runs';
-const blank = () => ({ v: 1, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false, p: 0, era: 0, isles: {} });
+const blank = () => ({ v: 1, eco: 2, earned: 0, up: {}, stats: {}, seen: {}, done: [], best: { endless: 0, daily: {}, trials: {} }, sound: true, taught: false, p: 0, era: 0, isles: {} });
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
-const fix = p => { const b = blank(); return p && p.v === 1 ? { ...b, ...p, best: { ...b.best, ...p.best } } : b; };
+const total = (cost, n) => (cost || []).slice(0, n).reduce((a, b) => a + b, 0);
+// Prices rose in economy 2. A save from before gets the difference for what it owns, so its nectar stays the same.
+const paid = p => p.eco === 2 ? 0 : Object.entries(p.up || {}).reduce((s, [id, n]) => s + total(UPGRADES[id]?.cost, n) - total(OLD_COST[id], n), 0);
+export const fix = p => { const b = blank(); return p && p.v === 1 ? { ...b, ...p, earned: (p.earned || 0) + paid(p), eco: 2, best: { ...b.best, ...p.best } } : b; };
 
 export let me = fix(read(PK));
 const upgrade = r => Object.fromEntries(Object.entries(r || {}).filter(([, S]) => S).map(([m, S]) => [m, migrate(S)]));
 export let runs = upgrade(read(RK));
-export const spent = () => Object.entries(me.up).reduce((s, [id, n]) => s + (UPGRADES[id]?.cost.slice(0, n).reduce((a, b) => a + b, 0) || 0), 0);
+export const spent = () => Object.entries(me.up).reduce((s, [id, n]) => s + total(UPGRADES[id]?.cost, n), 0);
 export const nectar = () => Math.max(0, me.earned - spent());
 // Island flowers join once their island is won, or left behind by a prestige.
 export const unlocked = () => Object.keys(FLOWERS).filter(f => { const i = FLOWERS[f].isle; return i ? me.isles[i] || me.p > i : (me.stats.blooms || 0) >= FLOWERS[f].unlock; });
@@ -39,7 +42,7 @@ export function importCode(code) {
   const num = (x, max = 1e7) => Math.min(max, Math.max(0, Math.floor(Number(x)) || 0)), map = (o, ok = () => true, max) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => /^\w{1,20}$/.test(k) && ok(k)).map(([k, v]) => [k, num(v, max?.(k))]));
   const clean = { ...blank(), earned: num(d.earned), up: map(d.up, k => Object.hasOwn(UPGRADES, k), k => UPGRADES[k].cost.length), stats: map(d.stats), seen: map(d.seen, k => Object.hasOwn(FLOWERS, k)), done: (Array.isArray(d.done) ? d.done : []).filter(x => /^\w{1,20}$/.test(x)),
     best: { endless: num(d.best?.endless), daily: map(d.best?.daily, k => /^\d+$/.test(k)), trials: map(d.best?.trials, k => /^\d+$/.test(k)) }, taught: !!d.taught, p: num(d.p, ISLES.length), era: num(d.era), isles: map(d.isles, k => /^[1-7]$/.test(k)) };
-  me = merge(me, clean); save(); return true;
+  me = merge(me, fix({ ...clean, eco: d.eco })); save(); return true;
 }
 let doc = null, timer = 0, busy = false, again = false;
 async function push() { if (!doc) return; if (busy) { again = true; return; } busy = true; try { await doc.set(JSON.parse(JSON.stringify(me))); } catch { /* stays saved on this device */ } busy = false; if (again) { again = false; push(); } }

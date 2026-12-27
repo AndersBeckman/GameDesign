@@ -141,7 +141,7 @@ test('fuzz: every island stays valid through whole runs', () => {
 
 const late = stage => { const S = E.newRun('endless', { seed: 4 }); S.stage = stage - 1; S.big = true; S.bloom = E.seasonGoal(stage - 1); E.endTurn(S); S.offer = null; return S; };
 test('weather: none in year one, then one, two, three kinds, never a repeat from the season before', () => {
-  assert.deepEqual([3, 4, 8, 12, 20].map(s => late(s).weather.length), [0, 1, 2, 3, 3]);
+  assert.deepEqual([3, 4, 7, 8, 10, 20].map(s => late(s).weather.length), [0, 1, 1, 2, 3, 3]);
   const S = late(8), was = S.weather; S.wilt = 0; S.bloom = 999; E.endTurn(S); assert.ok(!S.weather.some(w => was.includes(w)));
 });
 test('weather: drought and tired hearts cost energy, never below 4', () => {
@@ -156,4 +156,17 @@ test('weather: a gale wears the 2 thickest idle roots', () => {
 });
 test('encore rests for two turns after it plays', () => {
   const S = run(); S.boons.encore = 1; const go = () => { S.buds = []; S.offer = null; S.links = {}; S.stones = []; L(S, 17, 22, 3); L(S, 12, 17, 3); bud(S, o(17), 'daisy', 9); bud(S, o(12), 'daisy', 9); S.path = [22, 17, 12].map(o); return E.endTurn(S).encore; }; assert.deepEqual([go(), go(), go(), go()], [true, false, false, true]);
+});
+
+test('late years: the heart tires from the third, buds hurry from the fourth', () => {
+  const at = stage => ({ mode: 'endless', stage }); assert.deepEqual([0, 7, 8, 12, 16].map(s => [E.tired(at(s)), E.hasty(at(s))]), [[0, 0], [0, 0], [1, 0], [2, 1], [3, 2]]);
+  assert.equal(E.hasty({ mode: 'isle', stage: 20 }), 0);
+});
+test('second look swaps the offer for boons not just shown, as often as was bought', () => {
+  const S = E.newRun('endless', { seed: 3, upgrades: { gift: 1, look: 1 } }), was = S.offer; assert.equal(E.reroll(S), true);
+  assert.equal(S.offer.length, 3); assert.ok(S.offer.every(b => !was.includes(b))); assert.equal(E.reroll(S), false);
+  assert.equal(E.reroll(E.newRun('endless', { seed: 3, upgrades: { gift: 1 } })), false);
+});
+test('a saved run from before the new upgrades still plays', () => {
+  const S = E.newRun('endless', { seed: 3 }); delete S.pond; delete S.rerolls; for (let i = 0; i < 12 && !S.over; i++) playTurn(S, () => .4); assert.ok(S.turn > 3); assert.equal(E.reroll(S), false);
 });

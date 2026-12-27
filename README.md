@@ -19,6 +19,8 @@ When you change files, raise `CACHE` in `sw.js`.
 ## Prestige and the Archipelago
 
 - The bar for the first prestige is `PRESTIGE_BAR` in `js/data.js`. Each later prestige needs the newest island won.
+- Four Seasons gets harder by year: weather from the second, a tiring heart from the third, hastier buds from the fourth. `node tools/expert.mjs` plays it as a strong player; `tools/late.mjs` as an average one.
+- When a greenhouse price changes, keep the old one in `OLD_COST` so existing saves are paid the difference.
 - A prestige resets nectar and greenhouse upgrades, and grants the next entry in `PERKS` and `ISLES`.
 - `node tools/isles.mjs` reports how often a careful and a careless bot win each island.
 

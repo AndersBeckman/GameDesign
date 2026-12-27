@@ -94,12 +94,16 @@ export const POWERS = {
 
 // Bought with nectar in the greenhouse. Permanent; switched off in Daily and Trials so scores stay fair.
 export const UPGRADES = {
-  petals: { name: 'Hardy heart',  cost: [40, 140], text: '+1 heart petal, so one more bud can wilt.' },
-  spark:  { name: 'Warmer heart', cost: [60, 200], text: '+1 energy every turn.' },
-  tools:  { name: 'Tool shed',    cost: [30, 110], text: 'Start with +1 charge of every power.' },
-  gift:   { name: 'Head start',   cost: [120],     text: 'Choose a boon before the first turn.' },
-  choice: { name: 'Keen eye',     cost: [90],      text: 'Choose from 4 boons instead of 3.' },
+  petals: { name: 'Hardy heart',  cost: [60, 280], text: '+1 heart petal, so one more bud can wilt.' },
+  spark:  { name: 'Warmer heart', cost: [100, 420], text: '+1 energy every turn.' },
+  tools:  { name: 'Tool shed',    cost: [40, 220], text: 'Start with +1 charge of every power.' },
+  gift:   { name: 'Head start',   cost: [240],     text: 'Choose a boon before the first turn.' },
+  choice: { name: 'Keen eye',     cost: [160],     text: 'Choose from 4 boons instead of 3.' },
+  pond:   { name: 'Dew pond',     cost: [80, 260], text: 'Dew falls more often, and 1 more drop can lie in the garden.' },
+  look:   { name: 'Second look',  cost: [140, 360], text: 'Once more per garden, swap the boons on offer for new ones.' },
 };
+// What the first greenhouse charged. Older saves are paid the difference for what they already own (see store.js).
+export const OLD_COST = { petals: [40, 140], spark: [60, 200], tools: [30, 110], gift: [120], choice: [90] };
 
 // stat = counter in the profile. Reward is nectar, or a flower when `flower` is set.
 export const MILESTONES = [

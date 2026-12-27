@@ -15,7 +15,11 @@ test('a save that undid its test prestiges still wins over an older copy that ha
   const m = store.merge(P({ era: 1, earned: 90 }), P({ p: 2, isles: { 1: 20 }, done: ['i1'] })); assert.equal(m.p, 0); assert.equal(m.earned, 90); assert.deepEqual(m.isles, {}); assert.deepEqual(m.done, []);
 });
 test('a progress code moves a save, survives line breaks, and refuses junk', () => {
-  const code = 'SG1.' + btoa(JSON.stringify(P({ era: 5, earned: 528, up: { spark: 99, evil: 1 }, stats: { blooms: '<img src=x>', season: 4 }, p: 99, best: { endless: '<b>', daily: {}, trials: { 0: 1 } } })));
+  const code = 'SG1.' + btoa(JSON.stringify(P({ eco: 2, era: 5, earned: 528, up: { spark: 99, evil: 1 }, stats: { blooms: '<img src=x>', season: 4 }, p: 99, best: { endless: '<b>', daily: {}, trials: { 0: 1 } } })));
   assert.equal(store.importCode(code.slice(0, 20) + '\n' + code.slice(20)), true); assert.equal(store.me.earned, 528); assert.equal(store.me.up.spark, 2); assert.equal(store.me.up.evil, undefined); assert.equal(store.me.p, 7); assert.equal(typeof store.me.best.endless, 'number'); assert.equal(typeof store.me.stats.blooms, 'number'); assert.equal(store.me.best.trials[0], 1);
   const was = store.exportCode(); for (const bad of ['', 'hello', 'SG1.', 'SG1.%%%', code.slice(0, 60), 'SG1.' + btoa('null')]) assert.equal(store.importCode(bad), false); assert.equal(store.exportCode(), was);
+});
+test('dearer upgrades never cost an older save its nectar, and the difference is paid only once', () => {
+  const old = P({ earned: 300, up: { petals: 2, tools: 1 } }), now = store.fix(old); // it had paid 180 + 30, so 90 was left
+  assert.equal(now.earned - (60 + 280) - 40, 90); assert.deepEqual(store.fix(now), now); assert.deepEqual(old.up, now.up);
 });
