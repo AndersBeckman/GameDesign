@@ -14,6 +14,7 @@ const ICON = {
   rain: '<path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9-1 4 4 0 0 1 1 9M8 18l-1 3M13 17l-1 4M18 18l-1 3"/>', can: '<path d="M6 10h9v10H6zM15 13l6-5M19 6l4 4M8 10c0-5 6-5 6 0"/>',
   house: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', flag: '<path d="M6 21V4c5-3 8 3 13 0v9c-5 3-8-3-13 0"/>', book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.400c-.8.4-1 .9-1 1.600M12 17v.1"/>',
   snow: '<path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 3.500l3 3 3-3M9 20.500l3-3 3 3"/>', heat: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3 0-6 2-9z"/>',
+  pond: '<path d="M12 2c2.500 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.500-4 4-7z"/><path d="M8 15.500c-3 .5-5 1.500-5 2.800C3 20.300 7 22 12 22s9-1.700 9-3.700c0-1.300-2-2.300-5-2.800M9 18.500h6"/>', swap: '<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>',
   check: '<path d="m5 13 4 4L19 7"/>', lock: '<path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/>', petal: '<path class="f" d="M12 2c5 5 6 9 6 12a6 6 0 0 1-12 0c0-3 1-7 6-12z"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9zM17 9c1.500 2 1.500 4 0 6M19.500 6.500c3 3.500 3 7.500 0 11"/>',
 };
 // Pencil doodles for the title buttons.
@@ -251,7 +252,7 @@ function nextGoal() { // something to look forward to: the closest unfinished mi
   return m ? `<div class="next">Next: <b>${m.name}</b>, ${me().stats[m.stat] || 0} of ${m.goal}${m.flower ? `, unlocks ${FLOWERS[m.flower].name}` : ''}<div class="bar"><i style="width:${m.v * 100}%"></i></div></div>` : '';
 }
 function shed() {
-  openSheet('Greenhouse', `<p>You have <b>${store.nectar()} nectar</b>. Upgrades help in Four Seasons, Stillwater and the Archipelago, until you prestige.</p><div class="rows">` + Object.entries(UPGRADES).map(([id, u]) => { const n = me().up[id] || 0, c = u.cost[n]; return rowHtml({ pic: icon({ petals: 'petal', spark: 'sun', tools: 'can', gift: 'sprout', choice: 'star' }[id]), name: u.name, text: u.text + (u.cost.length > 1 ? ` Level ${n} of ${u.cost.length}.` : ''), side: c === undefined ? 'Owned' : `<button class="buy" data-u="${id}" ${c > store.nectar() ? 'disabled' : ''} aria-label="Buy ${u.name} for ${c} nectar">${c}</button>`, cls: c === undefined ? 'done' : '' }); }).join('') + '</div>',
+  openSheet('Greenhouse', `<p>You have <b>${store.nectar()} nectar</b>. Upgrades help in Four Seasons, Stillwater and the Archipelago, until you prestige.</p><div class="rows">` + Object.entries(UPGRADES).map(([id, u]) => { const n = me().up[id] || 0, c = u.cost[n]; return rowHtml({ pic: icon(u.icon), name: u.name, text: u.text + (u.cost.length > 1 ? ` Level ${n} of ${u.cost.length}.` : ''), side: c === undefined ? 'Owned' : `<button class="buy" data-u="${id}" ${c > store.nectar() ? 'disabled' : ''} aria-label="Buy ${u.name} for ${c} nectar">${c}</button>`, cls: c === undefined ? 'done' : '' }); }).join('') + '</div>',
     { foot: [['Close', closeSheet, true]], onBody: e => { const b = e.target.closest('[data-u]'); if (!b || b.disabled) return; const id = b.dataset.u, n = me().up[id] || 0; if (UPGRADES[id].cost[n] > store.nectar()) return; me().up[id] = n + 1; unlock(); play.bloom(2); store.save(); home(); shed(); } });
 }
 function goals() {
